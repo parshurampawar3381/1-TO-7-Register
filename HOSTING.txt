@@ -1,0 +1,20 @@
+ॲप कोणत्याही मोबाईल / PC वर चालवणे
+
+अ) इंटरनेटवर (कुठूनही) - Render.com
+1. github.com वर खाते उघडा. New repository -> Private -> या फोल्डरमधील सर्व फाईल्स "uploading an existing file" ने अपलोड करा.
+2. render.com वर GitHub ने साइन-इन करा. New -> Web Service -> तो repository निवडा.
+3. Language: Python 3   Region: Singapore   Instance type: Free
+   Build Command:  pip install -r requirements.txt
+   Start Command:  python app.py
+4. Environment Variable जोडा:  APP_PASSWORD = (तुमचा मोठा, अवघड पासवर्ड)
+5. Deploy. मिळालेली https://....onrender.com लिंक मोबाईलवर उघडा.
+   Username मध्ये काहीही, Password मध्ये वरील पासवर्ड.
+   Chrome मेनू -> "Add to Home screen" केल्यास ॲपसारखा आयकॉन येईल.
+
+Free प्लॅन 15 मिनिटे वापर नसल्यास झोपतो; पुन्हा उघडायला सुमारे 1 मिनिट लागतो.
+
+ब) त्याच Wi-Fi वरील मोबाईल (PC चालू हवा)
+run_wifi.bat चालवा, पासवर्ड द्या, मोबाईलवर http://PC-चा-IPv4:8765 उघडा.
+Windows Firewall ने विचारल्यास Private network साठी Allow करा.
+
+महत्त्वाचे: डेटामध्ये लोकांची वैयक्तिक माहिती आहे. पासवर्ड फक्त संबंधित कर्मचाऱ्यांनाच द्या.
