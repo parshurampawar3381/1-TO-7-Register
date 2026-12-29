@@ -7,7 +7,13 @@ from bs4 import BeautifulSoup
 
 BASE = Path(__file__).parent
 START = "https://mnregaweb2.dord.gov.in/netnrega/homestciti.aspx?state_code=18&state_name=MAHARASHTRA&lflag=eng&labels=labels"
-S = requests.Session(); S.headers["User-Agent"] = "Mozilla/5.0"
+S = requests.Session()
+S.headers.update({
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-IN,en;q=0.9,mr;q=0.8",
+    "Referer": "https://mnregaweb2.dord.gov.in/netnrega/",
+    "Upgrade-Insecure-Requests": "1"})
 def fetch(url):
     h = urlparse(url).hostname or ""
     if not (h.endswith(".gov.in") or h.endswith(".nic.in")):
