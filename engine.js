@@ -57,18 +57,27 @@ async function muster(d){let url=MUSTER;for(const name of[d.district,d.taluka]){
   const m=(await page(u)).doc,c=CODE.exec(text(m.body));if(c&&want.has(c[0]+'|'+no)){opened++;Object.assign(dates,keyed(no+'|'+c[0]+'|',parseMuster(m)))}}
  return{dates,opened,wanted:want.size}}
 /* मत्तेचा तपशील: Work Expenditure + List of work + No.Registration */
-async function gpReport(gp,part,label){const{doc,url}=await page(gp);const a=anchors(doc).find(a=>a.getAttribute('href').toLowerCase().includes(part)||n_(text(a))==n_(label));
- if(!a)throw new Error(`ग्रामपंचायतीच्या पेजवर '${label}' लिंक सापडली नाही`);return join(a.getAttribute('href'),url)}
-const workRows=(doc,min)=>[...doc.querySelectorAll('tr')].filter(tr=>tr.cells.length>=min&&/^\d+$/.test(text(tr.cells[0]))&&CODE.test(text(tr.cells[1])));
-async function asset(d){const eu=await gpReport(d.gp,'est_expwork','Work Expenditure');let e=await page(eu);
- if(!workRows(e.doc,21).length)e=await page(eu,'@View Report');
- const all=workRows(e.doc,21);if(!all.length)throw new Error('Work Expenditure पेजवर कामे सापडली नाहीत');
- const l=await page(await gpReport(d.gp,'list_of_work','List of work')),info=new Map(workRows(l.doc,7).map(tr=>[CODE.exec(text(tr.cells[1]))[0],cellsOf(tr)]));
- const out=[];let miss=0;
- for(const tr of all){const r=cellsOf(tr);if(!/^(on\s*going|completed|physically\s*completed)$/i.test(r[2]))continue;
-  const code=CODE.exec(r[1])[0],x=info.get(code)||[],rs=(...i)=>String(Math.round(i.reduce((s,k)=>s+(+r[k]||0),0)*100000));
-  const a={code,name:r[1].replace(/\(?\s*\d{7,}\/[^)\s]+\s*\)?/,'').trim(),status:r[2],fy:r[3],category:x[4]||r[5],id:x[6]||'',days:r[8],wage:rs(15),material:rs(16,17,18),card:'',person:''};
-  const link=tr.cells[7].querySelector('a[href]');
+const note=t=>{if(typeof say=='function')say(t)},sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function gpReport(gp,part,label){for(let i=1;i<=3;i++){const{doc,url}=await page(gp);const list=anchors(doc);
+  const a=list.find(a=>a.getAttribute('href').toLowerCase().includes(part))||list.find(a=>n_(text(a)).includes(n_(label)));
+  if(a)return join(a.getAttribute('href'),url);note(`'${label}' लिंक पुन्हा शोधत आहे… (${i}/3)`);await sleep(2000)}
+ throw new Error(`ग्रामपंचायतीच्या पेजवर '${label}' लिंक सापडली नाही. पुन्हा प्रयत्न करा.`)}
+/* शीर्षकांच्या नावावरून कॉलम ओळखणे (पोर्टलनुसार कॉलम संख्या बदलू शकते) */
+function workTable(doc){const out=[];for(const t of doc.querySelectorAll('table')){const g=grid(t),first=g.findIndex(([tr,r])=>/^\d+$/.test(r[0]||'')&&CODE.test(r[1]||''));if(first<0||t.querySelector('table'))continue;
+  const label=g[first][1].map((_,c)=>n_([...new Set(g.slice(0,first).map(x=>x[1][c]).filter(v=>v&&!/^\d+$/.test(v)))].join(' ')));
+  for(const[tr,r]of g.slice(first))if(/^\d+$/.test(r[0])&&CODE.test(r[1]))out.push({tr,r,col:(...w)=>label.findIndex(l=>w.every(x=>x.test(l)))})}return out}
+async function asset(d){note('Work Expenditure पेज उघडत आहे…');const eu=await gpReport(d.gp,'expwork','Work Expenditure');let e,all=[];
+ for(let i=0;i<3&&!all.length;i++){note(`कामांची यादी येत आहे… (${i+1}/3)`);e=await page(eu,i?'@View Report':'');all=workTable(e.doc)}
+ if(!all.length)throw new Error('Work Expenditure पेजवर कामे सापडली नाहीत. पुन्हा प्रयत्न करा.');
+ note('List of work येत आहे…');const l=await page(await gpReport(d.gp,'list_of_work','List of work'));
+ const info=new Map(workTable(l.doc).map(x=>[CODE.exec(x.r[1])[0],{category:x.r[x.col(/category/)]||'',id:x.r[x.col(/asset/)]||''}]));
+ const out=[];let miss=0,n=0;
+ for(const{tr,r,col}of all){n++;const status=r[col(/status/)]||'';if(!/^(on\s*going|completed|physically\s*completed)$/i.test(status))continue;
+  note(`काम ${n}/${all.length} …`);
+  const code=CODE.exec(r[1])[0],x=info.get(code)||{},exp=w=>col(/expenditure/,w),rs=(...ws)=>String(Math.round(ws.reduce((s,w)=>s+(+r[exp(w)]||0),0)*100000));
+  const a={code,name:r[1].replace(/\(?\s*\d{7,}\/[^)\s]+\s*\)?/,'').trim(),status,fy:r[col(/financialyear/)]||'',category:x.category||r[col(/workcategory/)]||'',id:x.id||'',
+   days:r[col(/mandays|persondays/)]||'',wage:rs(/(?<!semi)(?<!semi-)unskilled/),material:rs(/semiskilled/,/(?<!un)(?<!semi)skilled/,/material/),card:'',person:''};
+  const reg=col(/registration/),link=reg>=0&&tr.cells[reg]&&tr.cells[reg].querySelector('a[href]');
   if(link){try{const h=link.getAttribute('href');if(h.startsWith('javascript'))throw 0;const p=await page(join(h,e.url)),cards=[],names=[];
      for(const t of leaf(p.doc)){let col=-1;for(const[,row]of grid(t)){const m=/[A-Z]{2}-\d{2}-\d{3}-\d{3}-\d{3}\/[\w-]+/.exec(row.join(' '));
        if(m){if(!cards.includes(m[0]))cards.push(m[0]);const nm=(row[col]||'').replace(m[0],'').trim();if(nm&&!names.includes(nm))names.push(nm)}

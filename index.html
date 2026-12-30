@@ -23,6 +23,9 @@ button{border-radius:22px;padding:8px 18px;font-weight:700}#get{background:#e36f
 th{background:#ffe3b8}tbody tr:nth-child(even){background:#f2f8ff}.po{display:none}
 @media print{body{background:#fff}.card{box-shadow:none;border:0;padding:0;margin:0}#tabs,.card.f,.ctl,details{display:none}
 .po{display:table-row}.po th{background:#fff;border:0;text-align:right;font-size:8px;font-weight:400}}
+#msg:not(:empty){position:sticky;top:0;z-index:5;padding:10px 14px;border-radius:10px;font-weight:700;background:#e8f7ee;color:#0b5d3b}
+#msg.busy{color:#fff;animation:blink 1s linear infinite}
+@keyframes blink{0%{background:#e36f00}33%{background:#1565c0}66%{background:#14804a}50%{opacity:.55}100%{background:#e36f00}}
 </style>
 <header><div class="cr">विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300</div><div class="br"><img src="logo.png" alt=""><span>मनरेगा नोंदवही - महाराष्ट्र</span></div></header>
 <main>
@@ -158,5 +161,6 @@ $('pdf').onclick=()=>Android.print();
 for(const o of $('register').options){const b=document.createElement('button');b.textContent=o.text;b.onclick=()=>{$('register').value=o.value;$('register').onchange();mark()};b.dataset.v=o.value;$('tabs').append(b)}
 const mark=()=>[...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.v==key()));mark();$('register').addEventListener('change',mark);
 $('register').closest('label').hidden=true;
+new MutationObserver(()=>$('msg').classList.toggle('busy',/…/.test($('msg').textContent))).observe($('msg'),{childList:true});
 clearData();api('/formats',{}).then(f=>{F=f}).catch(e=>say(e.message));
 </script><script src="config.js"></script><script src="admin.js"></script></html>
