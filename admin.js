@@ -1,0 +1,48 @@
+/* गावनिहाय वापर व ॲडमिन पॅनेल (लोगोवर ७ क्लिक) */
+(()=>{
+const FAIL='सर्व्हर त्रुटी. इंटरनेट तपासा.';
+const main=document.querySelector('main'),box=document.createElement('div');box.style.padding='14px';main.before(box);
+const el=(tag,text,parent)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;parent.append(x);return x};
+const card=title=>{box.replaceChildren();const c=el('div',null,box);c.className='card';el('h3',title,c);return c};
+const input=(c,hint,type)=>{const i=el('input',null,c);i.placeholder=hint;i.type=type||'text';i.style.cssText='display:block;width:100%;box-sizing:border-box;margin:8px 0';return i};
+const button=(c,label,fn)=>{const b=el('button',label,c);b.onclick=fn;b.style.margin='4px';return b};
+const call=async body=>{const r=await fetch(ADMIN_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});return r.json()};
+const profile=()=>{try{return JSON.parse(localStorage.getItem('village'))}catch(e){return null}};
+const ids=['district','taluka','gp'],sel=id=>document.getElementById(id),msg=t=>sel('msg').textContent=t;
+let isAdmin=false;
+const own=p=>({...p,device:Android.deviceId()});
+/* स्वतःचे गाव निवडून ठेवणे (लिंक दर वेळी बदलू शकतात म्हणून नावावरून) */
+async function pin(p){for(let i=0;i<3;i++){await load(i,i?sel(ids[i-1]).value:undefined);const o=[...sel(ids[i]).options].find(o=>o.text==p[ids[i]]);if(!o)throw new Error(sel('msg').textContent||FAIL);sel(ids[i]).value=o.value;sel(ids[i]).disabled=true}msg('')}
+function free(){ids.forEach(id=>sel(id).disabled=false);box.replaceChildren();main.style.display=''}
+function retry(text){main.style.display='none';const c=card(text||FAIL);button(c,'पुन्हा प्रयत्न करा',gate)}
+async function gate(){
+ if(!ADMIN_URL||isAdmin){free();if(sel('district').options.length<2)load(0);return}
+ main.style.display='none';const p=profile();if(!p)return register();
+ card('थांबा…');
+ try{const r=await call({action:'check',...own(p)});if(r.reset){localStorage.removeItem('village');return register()}if(!r.ok)return retry();
+  box.replaceChildren();main.style.display='';document.querySelectorAll('details').forEach(d=>d.hidden=true);try{await pin(p)}catch(e){retry(e.message)}}catch(e){retry()}}
+function register(){main.style.display='none';const c=card('नोंदणी');
+ const n=input(c,'पूर्ण नाव'),m=input(c,'मोबाईल क्रमांक','tel'),names=['जिल्हा','तालुका','ग्रामपंचायत'],picks=names.map(t=>{el('div',t,c);const s=el('select',null,c);s.style.cssText='width:100%;margin-bottom:8px';return s}),note=el('p','',c);
+ const fill=async(i,url)=>{picks.slice(i).forEach(s=>s.replaceChildren());note.textContent='यादी येत आहे…';
+  try{const a=await api('/links',{level:ids[i],url});picks[i].replaceChildren(new Option('निवडा',''),...a.map(x=>new Option(x.name,x.url)));note.textContent=''}catch(e){note.textContent=e.message}};
+ picks.forEach((s,i)=>s.onchange=()=>{picks.slice(i+1).forEach(x=>x.replaceChildren());if(i<2&&s.value)fill(i+1,s.value)});fill(0);
+ button(c,'नोंदणी करा',async()=>{if(!n.value.trim()||!/^\d{10}$/.test(m.value)||!picks[2].value){note.textContent='नाव, १० अंकी मोबाईल व गाव भरा';return}
+  const p={name:n.value.trim(),mobile:m.value};ids.forEach((id,i)=>p[id]=picks[i].selectedOptions[0].text);note.textContent='थांबा…';
+  try{const r=await call({action:'register',...own(p)});if(r.taken){note.textContent=`या गावासाठी वापरकर्ता आधीच आहे: ${r.taken.name}, मोबाईल: ${r.taken.mobile}`;return}if(!r.ok)throw 0;localStorage.setItem('village',JSON.stringify(p));gate()}catch(e){note.textContent=FAIL}})}
+/* माहिती आणण्यापूर्वी प्रत्येक वेळी तपासणी */
+const get=sel('get'),run=get.onclick;
+get.onclick=async e=>{if(ADMIN_URL&&!isAdmin){try{const r=await call({action:'check',...own(profile())});if(r.reset)return gate();if(!r.ok)throw 0}catch(x){sel('t').replaceChildren();sel('xl').disabled=sel('pdf').disabled=true;return msg(FAIL)}}return run.call(get,e)};
+function admin(){main.style.display='none';const c=card('ॲडमिन');
+ if(!ADMIN_URL){el('p','config.js मध्ये ADMIN_URL भरलेली नाही.',c);button(c,'बंद करा',gate);return}
+ const pw=input(c,'ॲडमिन पासवर्ड','password');
+ const list=async extra=>{try{const r=await call({action:'list',password:pw.value,...extra});if(r.error)return alert(r.error);const c=card(`गावे (${r.villages.length})`);
+   button(c,'सर्व गावांची माहिती (ॲडमिन)',()=>{isAdmin=true;document.querySelectorAll('details').forEach(d=>d.hidden=false);gate()});button(c,'बंद करा',gate);
+   for(const v of r.villages){const d=el('div',null,c);d.style.cssText='border-top:1px solid #ccc;padding:8px 0';
+    el('b',`${v.gp} (${v.taluka}, ${v.district}) - ${v.status}`,d);el('div',v.name?`${v.name} | ${v.mobile} | ${new Date(v.last).toLocaleString('en-IN')}`:'वापरकर्ता नाही',d);
+    const act=action=>()=>list({action,row:v.row,gp:v.gp});
+    button(d,v.status=='लॉक'?'अनलॉक':'लॉक',act(v.status=='लॉक'?'unlock':'lock'));if(v.name)button(d,'वापरकर्ता काढा',act('remove'))}}
+  catch(e){alert(FAIL)}};
+ button(c,'प्रवेश करा',()=>list());button(c,'रद्द',gate)}
+let taps=0,last=0;document.querySelector('.br img').onclick=()=>{const now=Date.now();taps=now-last<1500?taps+1:1;last=now;if(taps==7){taps=0;admin()}};
+gate();
+})();
