@@ -86,44 +86,29 @@ async function asset(d){note('Work Expenditure पेज उघडत आहे�
   out.push(a)}
  const serial=a=>+a.code.split('/').pop()||0;out.sort((a,b)=>a.fy.localeCompare(b.fy)||serial(a)-serial(b));
  return{assets:out,miss}}
-function assetBlocks(ws,list,d){const base=[];for(let r=1;r<=12;r++){const row=ws.getRow(r);base.push({h:row.height,c:Array.from({length:13},(_,i)=>({v:row.getCell(i+1).value,s:row.getCell(i+1).style}))})}
- list.forEach((a,n)=>{const o=n*13;if(n){base.forEach((b,r)=>{const row=ws.getRow(o+r+1);if(b.h)row.height=b.h;b.c.forEach((x,i)=>{const c=row.getCell(i+1);c.style=x.s;c.value=x.v})});
-   ws.mergeCells(`A${o+1}:C${o+1}`);ws.mergeCells(`E${o+1}:M${o+1}`);ws.getRow(o).addPageBreak()}
-  const set=(ref,v)=>{const m=/([A-M])(\d+)/.exec(ref),c=ws.getCell(m[1]+(o+ +m[2]));c.value=v||null};
-  set('A2',`गावाचे नांव - ${d.gp}`);set('A3',`पत्ता - ता. ${d.taluka}, जि. ${d.district}`);
-  [[5,a.id],[6,a.name],[7,a.category],[8,[a.person&&'लाभधारक: '+a.person,a.name&&'कामाचे नांव: '+a.name,'Work ID: '+a.code].filter(Boolean).join(', ')],[10,a.person],[11,a.card]].forEach(([r,v])=>set('C'+r,v));
-  ws.getCell('C'+(o+8)).alignment={...ws.getCell('C'+(o+8)).alignment,wrapText:true};
-  ['E','F','H','I','J','K'].forEach((col,i)=>set(col+'3',[String(n+1),a.code,a.name,a.days,a.wage,a.material][i]))})}
-function splitParts(wb,ws,count){const b=wb.addWorksheet('मत्तेचा तपशील भाग ब'),last=(count-1)*13+12;
- for(let c=5;c<=13;c++)b.getColumn(c).width=ws.getColumn(c).width;
- for(let r=1;r<=last;r++){const from=ws.getRow(r),to=b.getRow(r);if(from.height)to.height=from.height;
-  for(let c=5;c<=13;c++){const x=from.getCell(c),y=to.getCell(c);y.style=x.style;if(!x.isMerged||x.master===x)y.value=x.value}}
- for(let n=0;n<count;n++){const o=n*13;b.mergeCells(`E${o+1}:M${o+1}`);ws.unMergeCells(`E${o+1}:M${o+1}`);if(n)b.getRow(o).addPageBreak()}
- for(let r=1;r<=last;r++)for(let c=4;c<=13;c++){const x=ws.getRow(r).getCell(c);x.value=null;x.style={}}
- const set=(s,area,side)=>Object.assign(s.pageSetup,{paperSize:9,orientation:side,fitToPage:true,fitToWidth:1,fitToHeight:0,printArea:area});
- set(ws,`A1:C${last}`,'portrait');set(b,`E1:M${last}`,'portrait');b.headerFooter=ws.headerFooter}
-async function book(){const wb=new ExcelJS.Workbook();await wb.xlsx.load(Uint8Array.from(atob(TEMPLATE),c=>c.charCodeAt(0)).buffer);return wb}
-const numberRow=ws=>{for(let r=1;r<=ws.rowCount;r++)if(['123','१२३'].includes([1,2,3].map(c=>String(ws.getCell(r,c).value).trim()).join('')))return r;return 0};
-const sheet=(wb,k)=>wb.worksheets.find(s=>s.name.includes(KEYS[k]));
-async function formats(){const wb=await book(),out={};for(const k in KEYS){const ws=sheet(wb,k),n=numberRow(ws),h=[];if(n)ws.getRow(n-1).eachCell(c=>h.push(c.text));out[k]=h}return out}
-async function excel(d){const wb=await book(),ws=sheet(wb,d.key);for(const s of[...wb.worksheets])if(s!==ws)wb.removeWorksheet(s.id);const n=numberRow(ws);
- if(d.key=='asset'&&d.assets?.length)assetBlocks(ws,d.assets,d);
- if(n&&d.rows.length){ws.eachRow((row,r)=>{if(r<n)row.eachCell(c=>{if(String(c.value).includes('MAHARASHTRA'))c.value=d.place})});
-  const styles=d.rows[0].map((_,c)=>ws.getCell(n+1,c+1).style);
-  d.rows.forEach((r,i)=>r.forEach((v,c)=>{const cell=ws.getCell(n+1+i,c+1);cell.value=v||null;cell.style=styles[c]}))}
- ws.headerFooter={oddHeader:'&R&8विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300',evenHeader:'&R&8विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300',firstHeader:'&R&8विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300'};
- if(d.key=='asset'&&d.assets?.length)splitParts(wb,ws,d.assets.length);
- printLayout(wb,d);
+const formats=async()=>Object.fromEntries(Object.entries(FORMS).map(([k,f])=>[k,f.cols.map(x=>x.h.replace(/\n/g,' '))]));
+/* Excel: PDF सारखीच पाने */
+async function excel(d){const wb=new ExcelJS.Workbook(),sheets={},thin={style:'thin'};
+ for(const p of pagesOf(d)){const t0=p.parts.find(x=>x.table).table,n=t0.widths.length;let ws=sheets[p.name],fresh=!ws;
+  if(fresh){ws=sheets[p.name]=wb.addWorksheet(p.name,{pageSetup:{paperSize:9,orientation:p.land?'landscape':'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.2,right:.2,top:.55,bottom:.3,header:.15,footer:.1}}});
+   t0.widths.forEach((w,i)=>ws.getColumn(i+1).width=p.land?w:w*.9);ws.headerFooter.oddHeader=`&R&8${CREDIT}\nपान क्र. &P`;ws.r=0}
+  else ws.getRow(ws.r).addPageBreak();
+  if(fresh&&p.logo)ws.addImage(wb.addImage({base64:LOGO,extension:'jpeg'}),{tl:{col:0.1,row:0.1},ext:{width:80,height:Math.round(80*LOGO_RATIO)},editAs:'oneCell'});
+  const cell=(r,col,cs,rs,v,o={})=>{const x=ws.getCell(r,col);x.value=v||null;x.font={size:o.size||9,bold:o.bold};x.alignment={wrapText:true,vertical:'middle',horizontal:o.align||'center'};
+   if(o.box)for(let i=0;i<rs;i++)for(let j=0;j<cs;j++)ws.getCell(r+i,col+j).border={top:thin,left:thin,bottom:thin,right:thin};if(cs>1||rs>1)ws.mergeCells(r,col,r+rs-1,col+cs-1)};
+  const full=(text,o)=>{const r=++ws.r;cell(r,1,n,1,text,o);ws.getRow(r).height=15*String(text).split('\n').length};
+  for(const part of p.parts){
+   if(part.title!=null)part.title.split('\n').forEach((t,i)=>full(t,{bold:true,size:i?11:15}));
+   else if(part.line!=null)full(part.line,{align:part.center?'center':'left',size:10});
+   else{const t=part.table,taken=new Set(),first=ws.r+1;
+    t.head.forEach((row,i)=>{const r=first+i;let col=1,lines=1;for(const x of row){while(taken.has(r+','+col))col++;const cs=x.cs||1,rs=x.rs||1;
+       for(let a=0;a<rs;a++)for(let b=0;b<cs;b++)taken.add((r+a)+','+(col+b));cell(r,col,cs,rs,x.t,{box:true});if(rs==1)lines=Math.max(lines,x.t.split('\n').length);col+=cs}ws.getRow(r).height=13*lines});
+    ws.r+=t.head.length;if(p.flow&&t.head.length)ws.pageSetup.printTitlesRow=`1:${ws.r}`;
+    for(const row of t.form||[]){const r=++ws.r;let col=1;for(const x of row){cell(r,col,x.cs||1,1,x.t,{box:true,align:'left',size:11});col+=x.cs||1}ws.getRow(r).height=48}
+    for(const row of t.rows){const r=++ws.r;row.concat(Array(n-row.length).fill('')).forEach((v,i)=>cell(r,i+1,1,1,v,{box:true}));if(!p.flow)ws.getRow(r).height=p.land?18:60}}}}
  return wb.xlsx.writeBuffer()}
-/* Excel प्रिंट: आडवे/उभे, शीर्षक व पान क्रमांक, पानावर जास्त ओळी */
-function printLayout(wb,d){for(const ws of wb.worksheets){const n=numberRow(ws),asset=d.key=='asset';
-  if(!asset){Object.assign(ws.pageSetup,{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.2,right:.2,top:.4,bottom:.4,header:.15,footer:.15}});
-   if(n){ws.pageSetup.printTitlesRow=`1:${n}`;if(d.rows.length)ws.eachRow((row,r)=>{if(r>n){row.height=undefined;row.eachCell(c=>{c.font={...c.font,size:9};c.alignment={...c.alignment,wrapText:true,vertical:'top'}})}})}}
-  ws.headerFooter={...ws.headerFooter,oddFooter:'&Cपान क्र. &P',evenFooter:'&Cपान क्र. &P',firstFooter:'&Cपान क्र. &P'}}}
-async function titles(key){const wb=await book(),ws=sheet(wb,key),n=numberRow(ws),out=[];
- for(let r=1;r<(n?n-1:2);r++){const t=[...new Set([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].map(c=>ws.getCell(r,c).text.trim()).filter(Boolean))].join('   ');if(t&&key!='asset')out.push(t)}return out}
 async function api(p,b){
- if(p=='/titles')return titles(b.key);if(p=='/asset')return asset(b);if(p=='/links')return links(b.level,b.url);if(p=='/formats')return formats();if(p=='/works')return portalWorks(b.gp);if(p=='/muster')return muster(b);
+ if(p=='/asset')return asset(b);if(p=='/links')return links(b.level,b.url);if(p=='/formats')return formats();if(p=='/works')return portalWorks(b.gp);if(p=='/muster')return muster(b);
  if(p=='/musterfile')return musterFile(html_(b.html));if(p=='/excel')return excel(b);
  if(p=='/parse')return b.key=='3'?payParse(html_(b.html)):parse(html_(b.html));
  if(p=='/data')return b.key=='3'?payParse((await page(b.url,b.pick)).doc):parse((await page(await reportUrl(b.gp,b.key))).doc)}
