@@ -48,7 +48,7 @@ th{background:#ffe3b8}tbody tr:nth-child(even){background:#f2f8ff}.po{display:no
 <label>आर्थिक वर्ष<select id="year"><option value="">सर्व माहिती</option></select></label>
 <label>या तारखेपासून<input type="date" id="from"></label><label>या तारखेपर्यंत<input type="date" id="to"></label></div>
 <p class="b"><button id="get">माहिती आणा</button> <button id="xl" disabled>Excel डाउनलोड</button> <button id="pdf" disabled>PDF / प्रिंट</button></p></div>
-<details><summary>पोर्टलवरून माहिती येत नसेल तर सेव्ह केलेले पेज निवडा</summary><input type="file" id="file" accept=".html,.htm,.txt"></details>
+<details><summary>पोर्टलवरून माहिती येत नसेल तर सेव्ह केलेले पेज निवडा</summary><input type="file" id="file" accept=".html,.htm,.txt" multiple></details>
 <details id="map" hidden><summary>कॉलम जुळवणी तपासा / बदला</summary><div id="mapbox" class="f"></div></details>
 <details><summary>रजिस्टर 3: सेव्ह केलेली मस्टर पेज निवडा (A/c Credited Date साठी)</summary><input type="file" id="mfile" accept=".html,.htm,.txt" multiple></details>
 <h3 id="place"></h3><div class="w"><table id="t"></table></div>
@@ -113,14 +113,26 @@ async function withDates(p){if(key()!='3')return p;say('e-Muster मधून �
  catch(e){return{...p,dates:{},info:'. '+e.message}}}
 async function get(){const k=key(),gp=$('gp').value;
  if(k=='asset'){say('मत्तेचा तपशील येत आहे…');return api('/asset',{gp})}
- if(k=='4'){const pay=await allPay(gp);let reg=null,regErr='';try{say('Work Register येत आहे…');reg=await report('4a',gp)}catch(e){regErr=e.message}return{...pay,reg,regErr,head:reg?reg.head:[]}}
+ if(k=='4'){const pay=await allPay(gp);let reg=null,regErr='';try{reg=cache.reg||(cache.reg=await workRegister(gp,Object.keys(pay.names)))}catch(e){regErr=e.message}return{...pay,reg,regErr,head:reg?reg.head:[]}}
  if(k=='3')return withDates(await allPay(gp));
  if(k=='1d'){const a=await report('1a',gp);return{rows:a.rows,pay:await allPay(gp)}}
  return report(k[0]=='1'?'1a':k,gp)}
 const norm=s=>s.replace(/[\s\u200c\u200d.\/()\-]/g,'').toLowerCase();
 function like(a,b){a=norm(a);b=norm(b);if(a.length<2||b.length<2)return 0;const g=s=>new Set([...s].slice(1).map((c,i)=>s[i]+c));
  const x=g(a),y=g(b);let n=0;x.forEach(p=>y.has(p)&&n++);return 2*n/(x.size+y.size)}
+const codeOf=r=>{for(const v of r){const m=CODE.exec(v);if(m)return m[0].toUpperCase()}return''};
+function addRows(reg,d){if(reg.head.length&&d.head.length!==reg.head.length)return;reg.head=d.head;
+ for(const r of d.rows){const c=codeOf(r);if(!c&&!r.some(v=>/[^\d\s.]/.test(v)))continue;if(!reg.rows.some(x=>c?codeOf(x)===c:x.join()===r.join()))reg.rows.push(r)}}
+/* Work Register: पहिले पान, मग सर्व ओळी, मग इतर आर्थिक वर्षे */
+async function workRegister(gp,codes){const reg={head:[],rows:[]},need=()=>codes.some(c=>c&&!reg.rows.some(r=>codeOf(r)===c.toUpperCase()));let error;
+ say('Work Register येत आहे…');const url=await reportUrl(gp,'4a');
+ const read=async(u,pick)=>{try{addRows(reg,parse((await page(u,pick)).doc));return true}catch(e){error=e;return false}};
+ await read(url);if(need()){say('Work Register च्या सर्व ओळी येत आहेत…');await read(url,'@@ALL')}
+ let fail=0;for(let y=2026;y>=2008&&fail<3&&need();y--){const u=url.replace(/fin_year=\d{4}-\d{4}/i,`fin_year=${y}-${y+1}`);if(u===url)continue;
+  say(`Work Register ${y}-${y+1} …`);refs[u]=refs[url];if(await read(u)){fail=0;await read(u,'@@ALL')}else fail++}
+ if(!reg.rows.length)throw error||new Error('Work Register मध्ये ओळी सापडल्या नाहीत');return reg}
 function guess(){try{const s=JSON.parse(localStorage.getItem('map'+key()));if(s&&s.head==src.head.join())return s.m}catch(e){}
+ if(key()=='4'&&src.head.length==F['4a'].length)return F['4a'].map((c,i)=>i);
  return F[key()=='4'?'4a':key()].map(c=>{let best=null,top=.5;src.head.forEach((h,j)=>{const v=like(c,h);if(v>top){top=v;best=j}});return best})}
 function renderAsset(){const f=$('from').value,t=$('to').value,list=src.assets.filter(a=>within(a.fy?a.fy.slice(0,4)+'-04-01':'',f,t));
  const gp=txt('gp'),taluka=txt('taluka'),district=txt('district');out={key:'asset',rows:[],assets:list,gp,taluka,district,place:''};
@@ -140,7 +152,7 @@ function payWorks(){const f=$('from').value,t=$('to').value;let page=1;
    rows:group(rs,r=>r[3]).map(([m,x],i)=>[String(i+1),m,'',String(add(x,7)),String(add(x,8)),'']),days:String(add(rs,7)),amount:String(add(rs,8))};
   page+=Math.max(1,Math.ceil(w.rows.length/PER));return w})}
 function render4(){const works=payWorks(),cols=F['4a'],reg=src.reg?src.reg.rows:[],used=new Set();
- const rows=works.map((w,n)=>{let r=reg.find(x=>x.some(v=>(CODE.exec(v)||[])[0]===w.code));
+ const rows=works.map((w,n)=>{let r=reg.find(x=>w.code&&codeOf(x)===w.code.toUpperCase());
   if(!r&&w.name)r=reg.find(x=>!x.some(v=>CODE.test(v))&&x.some(v=>clean(v)===clean(w.name)));if(r)used.add(r);
   return cols.map((c,i)=>i==0?String(n+1):i==1?`${w.name}\n${w.code}`:i==cols.length-1?String(w.page):r&&map[i]!=null?r[map[i]]:'')});
  const place=`राज्य: MAHARASHTRA | जिल्हा: ${txt('district')} | तालुका: ${txt('taluka')} | ग्रामपंचायत: ${txt('gp')}`;
@@ -178,7 +190,7 @@ $('get').onclick=async()=>{if(blank())return say('या नोंदवही�
  const k=key(),gp=$('gp').value;clearData();loading=true;say('थोडा वेळ लागू शकतो…');
  try{const d=await get();if(k==key()&&gp==$('gp').value){loading=false;show(d)}}catch(e){if(k==key()&&gp==$('gp').value){loading=false;say(e.message)}}};
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f||blank())return;
- if(key()=='4'){if(!src)return say('आधी माहिती आणा');try{src.reg=await api('/parse',{html:await f.text(),key:'x'});src.head=src.reg.head;src.regErr='';show(src)}catch(x){say(x.message)}e.target.value='';return}clearData();
+ if(key()=='4'){if(!src)return say('आधी माहिती आणा');try{const reg=src.reg||{head:[],rows:[]};for(const x of e.target.files)addRows(reg,await api('/parse',{html:await x.text(),key:'x'}));src.reg=reg;src.head=reg.head;src.regErr='';show(src)}catch(x){say(x.message)}e.target.value='';return}clearData();
  if(key()=='1d')return say('1 ड साठी सेव्ह केलेले पेज वापरता येत नाही');
  try{show(await api('/parse',{html:await f.text(),key:key()=='3'?'3':'x'}))}catch(x){say(x.message)}e.target.value=''};
 $('mfile').onchange=async e=>{if(!src||key()!='3'){e.target.value='';return say('आधी रजिस्टर 3 ची माहिती आणा')}
