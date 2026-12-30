@@ -84,6 +84,7 @@ async function asset(d){note('Work Expenditure पेज उघडत आहे�
        else{const i=row.findIndex(c=>/applicant|name|नाव|नांव/i.test(c)&&!/work|village|father/i.test(c));if(i>=0)col=i}}}
      if(!cards.length)throw 0;a.card=cards.join(', ');a.person=names.join(', ')}catch(err){miss++}}
   out.push(a)}
+ const serial=a=>+a.code.split('/').pop()||0;out.sort((a,b)=>a.fy.localeCompare(b.fy)||serial(a)-serial(b));
  return{assets:out,miss}}
 function assetBlocks(ws,list,d){const base=[];for(let r=1;r<=12;r++){const row=ws.getRow(r);base.push({h:row.height,c:Array.from({length:13},(_,i)=>({v:row.getCell(i+1).value,s:row.getCell(i+1).style}))})}
  list.forEach((a,n)=>{const o=n*13;if(n){base.forEach((b,r)=>{const row=ws.getRow(o+r+1);if(b.h)row.height=b.h;b.c.forEach((x,i)=>{const c=row.getCell(i+1);c.style=x.s;c.value=x.v})});
@@ -100,7 +101,7 @@ function splitParts(wb,ws,count){const b=wb.addWorksheet('मत्तेचा 
  for(let n=0;n<count;n++){const o=n*13;b.mergeCells(`E${o+1}:M${o+1}`);ws.unMergeCells(`E${o+1}:M${o+1}`);if(n)b.getRow(o).addPageBreak()}
  for(let r=1;r<=last;r++)for(let c=4;c<=13;c++){const x=ws.getRow(r).getCell(c);x.value=null;x.style={}}
  const set=(s,area,side)=>Object.assign(s.pageSetup,{paperSize:9,orientation:side,fitToPage:true,fitToWidth:1,fitToHeight:0,printArea:area});
- set(ws,`A1:C${last}`,'portrait');set(b,`E1:M${last}`,'landscape');b.headerFooter=ws.headerFooter}
+ set(ws,`A1:C${last}`,'portrait');set(b,`E1:M${last}`,'portrait');b.headerFooter=ws.headerFooter}
 async function book(){const wb=new ExcelJS.Workbook();await wb.xlsx.load(Uint8Array.from(atob(TEMPLATE),c=>c.charCodeAt(0)).buffer);return wb}
 const numberRow=ws=>{for(let r=1;r<=ws.rowCount;r++)if(['123','१२३'].includes([1,2,3].map(c=>String(ws.getCell(r,c).value).trim()).join('')))return r;return 0};
 const sheet=(wb,k)=>wb.worksheets.find(s=>s.name.includes(KEYS[k]));
@@ -112,9 +113,17 @@ async function excel(d){const wb=await book(),ws=sheet(wb,d.key);for(const s of[
   d.rows.forEach((r,i)=>r.forEach((v,c)=>{const cell=ws.getCell(n+1+i,c+1);cell.value=v||null;cell.style=styles[c]}))}
  ws.headerFooter={oddHeader:'&R&8विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300',evenHeader:'&R&8विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300',firstHeader:'&R&8विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300'};
  if(d.key=='asset'&&d.assets?.length)splitParts(wb,ws,d.assets.length);
+ printLayout(wb,d);
  return wb.xlsx.writeBuffer()}
+/* Excel प्रिंट: आडवे/उभे, शीर्षक व पान क्रमांक, पानावर जास्त ओळी */
+function printLayout(wb,d){for(const ws of wb.worksheets){const n=numberRow(ws),asset=d.key=='asset';
+  if(!asset){Object.assign(ws.pageSetup,{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.2,right:.2,top:.4,bottom:.4,header:.15,footer:.15}});
+   if(n){ws.pageSetup.printTitlesRow=`1:${n}`;if(d.rows.length)ws.eachRow((row,r)=>{if(r>n){row.height=undefined;row.eachCell(c=>{c.font={...c.font,size:9};c.alignment={...c.alignment,wrapText:true,vertical:'top'}})}})}}
+  ws.headerFooter={...ws.headerFooter,oddFooter:'&Cपान क्र. &P',evenFooter:'&Cपान क्र. &P',firstFooter:'&Cपान क्र. &P'}}}
+async function titles(key){const wb=await book(),ws=sheet(wb,key),n=numberRow(ws),out=[];
+ for(let r=1;r<(n?n-1:2);r++){const t=[...new Set([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].map(c=>ws.getCell(r,c).text.trim()).filter(Boolean))].join('   ');if(t&&key!='asset')out.push(t)}return out}
 async function api(p,b){
- if(p=='/asset')return asset(b);if(p=='/links')return links(b.level,b.url);if(p=='/formats')return formats();if(p=='/works')return portalWorks(b.gp);if(p=='/muster')return muster(b);
+ if(p=='/titles')return titles(b.key);if(p=='/asset')return asset(b);if(p=='/links')return links(b.level,b.url);if(p=='/formats')return formats();if(p=='/works')return portalWorks(b.gp);if(p=='/muster')return muster(b);
  if(p=='/musterfile')return musterFile(html_(b.html));if(p=='/excel')return excel(b);
  if(p=='/parse')return b.key=='3'?payParse(html_(b.html)):parse(html_(b.html));
  if(p=='/data')return b.key=='3'?payParse((await page(b.url,b.pick)).doc):parse((await page(await reportUrl(b.gp,b.key))).doc)}

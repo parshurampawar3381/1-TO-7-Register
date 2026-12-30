@@ -24,7 +24,7 @@ th{background:#ffe3b8}tbody tr:nth-child(even){background:#f2f8ff}.po{display:no
 @media print{body{background:#fff}.card{box-shadow:none;border:0;padding:0;margin:0}#tabs,.card.f,.ctl,details{display:none}
 .po{display:table-row}.po th{background:#fff;border:0;text-align:right;font-size:8px;font-weight:400}}
 #msg:not(:empty){position:sticky;top:0;z-index:5;padding:10px 14px;border-radius:10px;font-weight:700;background:#e8f7ee;color:#0b5d3b}
-#msg.busy{color:#fff;animation:blink 1s linear infinite}
+.otp,#msg.busy{color:#fff;animation:blink 1s linear infinite}
 @keyframes blink{0%{background:#e36f00}33%{background:#1565c0}66%{background:#14804a}50%{opacity:.55}100%{background:#e36f00}}
 </style>
 <header><div class="cr">विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300</div><div class="br"><img src="logo.png" alt=""><span>मनरेगा नोंदवही - महाराष्ट्र</span></div></header>
@@ -49,7 +49,7 @@ th{background:#ffe3b8}tbody tr:nth-child(even){background:#f2f8ff}.po{display:no
 <details><summary>रजिस्टर 3: सेव्ह केलेली मस्टर पेज निवडा (A/c Credited Date साठी)</summary><input type="file" id="mfile" accept=".html,.htm,.txt" multiple></details>
 <p id="msg"></p><h3 id="place"></h3><div class="w"><table id="t"></table></div>
 </main>
-<script src="exceljs.min.js"></script><script src="template.js"></script><script src="engine.js"></script>
+<script src="exceljs.min.js"></script><script src="template.js"></script><script src="engine.js"></script><script src="print.js"></script>
 <script>
 /*logic*/
 const iso=s=>{const m=/(\d{2})[\/-](\d{2})[\/-](\d{4})/.exec(s||'');return m?`${m[3]}-${m[2]}-${m[1]}`:''};
@@ -125,6 +125,7 @@ function renderAsset(){const f=$('from').value,t=$('to').value,list=src.assets.f
   ['भाग - ब : मत्तेच्या कामाचा तपशील',''],['अ. क्र.',String(n+1)],['कामाचा ओळख क्रमांक',a.code],['काम पुर्ण झाल्याचा दिनांक',''],['कामाचे नांव',a.name],['निर्माण झालेले मनुष्यदिन',a.days],['खर्च (रु) - मजुरी दर',a.wage],['खर्च (रु) - साहित्य व कुशल/अर्धकुशल',a.material],['खर्च (रु) - इतर योजनेतून',''],['नाव व स्वाक्षरी',''],[' ',' ']);});
  const cut=rows.findIndex(r=>r[0].startsWith('भाग - ब')),size=rows.length/(list.length||1);
  for(let i=0;i<rows.length;i+=size)for(const part of[rows.slice(i,i+cut),rows.slice(i+cut,i+size-1)]){const tb=table([[CREDIT,''],...part]);tb.className='pg';$('t').append(tb)}
+ $('xl').disabled=$('pdf').disabled=!list.length;
  say(`${list.length} कामे (On Going / Completed)`+(src.miss?`. ${src.miss} कामांचा जॉब कार्ड क्रमांक मिळाला नाही`:''))}
 function render(){if(key()=='asset')return renderAsset();const k=key(),cols=F[k],f=$('from').value,t=$('to').value;let rows,note='',warn='';
  if(k=='3'){rows=reg3(paid(oldFirst(src.rows.filter(r=>within(iso(r[4]),f,t)),r=>iso(r[4])).sort((a,b)=>a[12].localeCompare(b[12])),src.dates));warn=src.info||'. अदायगी दिनांक e-Muster वरून आलेले नाहीत'}
@@ -157,10 +158,12 @@ $('mfile').onchange=async e=>{if(!src||key()!='3'){e.target.value='';return say(
  e.target.value='';if(d!==src)return;d.dates=dates;d.info=`. ${out.rows.length&&paid(d.rows,dates).filter(r=>r[9]).length} ओळींना A/c Credited Date मिळाली`+(bad.length?'. '+bad.join('; '):'');render()};
 $('xl').onclick=async()=>{try{const u=new Uint8Array(await api('/excel',out||{key:key(),rows:[],place:''}));let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));
  say(Android.save(`${txt('gp')||'नमुना'} - ${txt('register')}.xlsx`.replace(/[\\/:*?"<>|]/g,'-'),btoa(s)))}catch(e){say(e.message)}};
-$('pdf').onclick=()=>Android.print();
+$('pdf').onclick=async()=>{try{say('PDF तयार होत आहे…');const info=await api('/titles',{key:out.key});
+ out.titles=info.length?info:[txt('register')];out.printPlace=out.place||`जिल्हा: ${txt('district')} | तालुका: ${txt('taluka')} | ग्रामपंचायत: ${txt('gp')}`;
+ const land=buildPrint();say('');Android.print(land)}catch(e){say('PDF तयार झाली नाही: '+e.message)}};
 for(const o of $('register').options){const b=document.createElement('button');b.textContent=o.text;b.onclick=()=>{$('register').value=o.value;$('register').onchange();mark()};b.dataset.v=o.value;$('tabs').append(b)}
 const mark=()=>[...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.v==key()));mark();$('register').addEventListener('change',mark);
 $('register').closest('label').hidden=true;
 new MutationObserver(()=>$('msg').classList.toggle('busy',/…/.test($('msg').textContent))).observe($('msg'),{childList:true});
 clearData();api('/formats',{}).then(f=>{F=f}).catch(e=>say(e.message));
-</script><script src="config.js"></script><script src="admin.js"></script></html>
+</script><script src="config.js"></script><script src="admin.js"></script><script src="update.js"></script></html>
