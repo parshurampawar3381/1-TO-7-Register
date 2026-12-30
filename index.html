@@ -26,17 +26,21 @@ th{background:#ffe3b8}tbody tr:nth-child(even){background:#f2f8ff}.po{display:no
 #msg:not(:empty){position:sticky;top:0;z-index:5;padding:10px 14px;border-radius:10px;font-weight:700;background:#e8f7ee;color:#0b5d3b}
 .otp,#msg.busy{color:#fff;animation:blink 1s linear infinite}
 @keyframes blink{0%{background:#e36f00}33%{background:#1565c0}66%{background:#14804a}50%{opacity:.55}100%{background:#e36f00}}
+#top{position:sticky;top:0;left:0;z-index:20;background:#f3f7f4;box-shadow:0 3px 8px #0002}
+#tabs{padding:8px 12px}main{min-width:0}html,body{max-width:100%;overflow-x:clip;overscroll-behavior-x:none}
+#top #msg:not(:empty){position:static;margin:0 8px 8px;font-size:18px;white-space:pre-line;max-height:28vh;overflow:auto}
+@media print{#top{display:none}}
 </style>
-<header><div class="cr">विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300</div><div class="br"><img src="logo.png" alt=""><span>मनरेगा नोंदवही - महाराष्ट्र</span></div></header>
+<div id="top"><header><div class="cr">विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300</div><div class="br"><img src="logo.png" alt=""><span>मनरेगा नोंदवही - महाराष्ट्र</span></div></header>
+<nav id="tabs"></nav><p id="msg"></p></div>
 <main>
-<nav id="tabs"></nav>
 <div class="f card">
 <label>जिल्हा<select id="district"></select></label>
 <label>तालुका<select id="taluka"></select></label>
 <label>ग्रामपंचायत<select id="gp"></select></label>
 <label>नोंदवही<select id="register">
 <option value="1a">1 भाग अ</option><option value="1b">1 भाग ब</option><option value="1c">1 भाग क</option><option value="1d">1 भाग ड</option>
-<option value="3">3 - कामाची मागणी व मजुरी</option><option value="4a">4 भाग अ - कामाची नोंदवही</option><option value="4b">4 भाग ब</option>
+<option value="3">3 - कामाची मागणी व मजुरी</option><option value="4">4 भाग अ व ब - कामाची नोंदवही</option>
 <option value="asset">मत्तेचा तपशील</option><option value="7">7 - साहित्य नोंदवही</option></select></label>
 <label id="wl" hidden>काम (Work code)<select id="work"></select></label>
 </div>
@@ -47,7 +51,7 @@ th{background:#ffe3b8}tbody tr:nth-child(even){background:#f2f8ff}.po{display:no
 <details><summary>पोर्टलवरून माहिती येत नसेल तर सेव्ह केलेले पेज निवडा</summary><input type="file" id="file" accept=".html,.htm,.txt"></details>
 <details id="map" hidden><summary>कॉलम जुळवणी तपासा / बदला</summary><div id="mapbox" class="f"></div></details>
 <details><summary>रजिस्टर 3: सेव्ह केलेली मस्टर पेज निवडा (A/c Credited Date साठी)</summary><input type="file" id="mfile" accept=".html,.htm,.txt" multiple></details>
-<p id="msg"></p><h3 id="place"></h3><div class="w"><table id="t"></table></div>
+<h3 id="place"></h3><div class="w"><table id="t"></table></div>
 </main>
 <script src="exceljs.min.js"></script><script src="logo.js"></script><script src="forms.js"></script><script src="engine.js"></script><script src="print.js"></script>
 <script>
@@ -80,10 +84,10 @@ const renum=rows=>rows.map((r,n)=>[String(n+1),...r.slice(1)]);
 /*end*/
 const CREDIT='विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300';
 const $=i=>document.getElementById(i),L=['district','taluka','gp'];let F={},src=null,out=null,map=[],cache={};
-const say=t=>$('msg').textContent=t,key=()=>$('register').value;
+let loading=false;const say=t=>$('msg').textContent=loading&&t?'कृपया थांबा, रजिस्टरची माहिती आणत आहे…\n'+t:t,done=(t,ok)=>say(ok?'✅ माहिती पूर्ण आली. आता फाईल तयार करा (Excel / PDF)\n'+t:t),key=()=>$('register').value;
 const txt=id=>$(id).value?$(id).selectedOptions[0].text:'';
 const blank=()=>false;
-function clearData(){src=out=null;$('t').replaceChildren();$('place').textContent='';$('map').hidden=true;$('pdf').disabled=true;$('xl').disabled=!blank()}
+function clearData(){loading=false;say('');src=out=null;$('t').replaceChildren();$('place').textContent='';$('map').hidden=true;$('pdf').disabled=true;$('xl').disabled=!blank()}
 async function load(i,url){say('यादी येत आहे…');try{const a=await api('/links',{level:L[i],url});if(i&&url!==$(L[i-1]).value)return;
  $(L[i]).replaceChildren(new Option('निवडा',''),...a.map(x=>new Option(x.name,x.url)));say('')}catch(e){say(e.message)}}
 L.forEach((id,i)=>$(id).onchange=()=>{L.slice(i+1).forEach(n=>$(n).replaceChildren());cache={};clearData();works();if(i<2&&$(id).value)load(i+1,$(id).value)});
@@ -109,7 +113,7 @@ async function withDates(p){if(key()!='3')return p;say('e-Muster मधून �
  catch(e){return{...p,dates:{},info:'. '+e.message}}}
 async function get(){const k=key(),gp=$('gp').value;
  if(k=='asset'){say('मत्तेचा तपशील येत आहे…');return api('/asset',{gp})}
- if(k=='4b')return allPay(gp);
+ if(k=='4'){const pay=await allPay(gp);let reg=null,regErr='';try{say('Work Register येत आहे…');reg=await report('4a',gp)}catch(e){regErr=e.message}return{...pay,reg,regErr,head:reg?reg.head:[]}}
  if(k=='3')return withDates(await allPay(gp));
  if(k=='1d'){const a=await report('1a',gp);return{rows:a.rows,pay:await allPay(gp)}}
  return report(k[0]=='1'?'1a':k,gp)}
@@ -117,7 +121,7 @@ const norm=s=>s.replace(/[\s\u200c\u200d.\/()\-]/g,'').toLowerCase();
 function like(a,b){a=norm(a);b=norm(b);if(a.length<2||b.length<2)return 0;const g=s=>new Set([...s].slice(1).map((c,i)=>s[i]+c));
  const x=g(a),y=g(b);let n=0;x.forEach(p=>y.has(p)&&n++);return 2*n/(x.size+y.size)}
 function guess(){try{const s=JSON.parse(localStorage.getItem('map'+key()));if(s&&s.head==src.head.join())return s.m}catch(e){}
- return F[key()].map(c=>{let best=null,top=.5;src.head.forEach((h,j)=>{const v=like(c,h);if(v>top){top=v;best=j}});return best})}
+ return F[key()=='4'?'4a':key()].map(c=>{let best=null,top=.5;src.head.forEach((h,j)=>{const v=like(c,h);if(v>top){top=v;best=j}});return best})}
 function renderAsset(){const f=$('from').value,t=$('to').value,list=src.assets.filter(a=>within(a.fy?a.fy.slice(0,4)+'-04-01':'',f,t));
  const gp=txt('gp'),taluka=txt('taluka'),district=txt('district');out={key:'asset',rows:[],assets:list,gp,taluka,district,place:''};
  const el=(tag,text)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;return x},table=rows=>{const tb=el('tbody');rows.forEach(r=>{const tr=el('tr');r.forEach(v=>tr.append(el('td',v)));tb.append(tr)});return tb};
@@ -127,14 +131,30 @@ function renderAsset(){const f=$('from').value,t=$('to').value,list=src.assets.f
  const cut=rows.findIndex(r=>r[0].startsWith('भाग - ब')),size=rows.length/(list.length||1);
  for(let i=0;i<rows.length;i+=size)for(const part of[rows.slice(i,i+cut),rows.slice(i+cut,i+size-1)]){const tb=table([[CREDIT,''],...part]);tb.className='pg';$('t').append(tb)}
  $('xl').disabled=$('pdf').disabled=!list.length;
- say(`${list.length} कामे (On Going / Completed)`+(src.miss?`. ${src.miss} कामांचा जॉब कार्ड क्रमांक मिळाला नाही`:''))}
-function render4b(){const f=$('from').value,t=$('to').value;
- const works=group(oldFirst(src.rows.filter(r=>within(iso(r[4]),f,t)),r=>iso(r[4])),r=>r[11]).map(([code,rs])=>({code,name:(src.names[code]||'').replace(/\(?\s*\d{7,}\/[^)\s]+\s*\)?/,'').trim(),
-  rows:group(rs,r=>r[3]).map(([m,x],i)=>[String(i+1),m,'',String(add(x,7)),String(add(x,8)),'']),days:String(add(rs,7)),amount:String(add(rs,8))}));
- out={key:'4b',works,rows:[],place:''};$('place').textContent=txt('register');$('t').replaceChildren();const b=document.createElement('tbody');
- for(const w of works)for(const r of[[w.code,w.name],...w.rows,['एकूण','','',w.days,w.amount]]){const tr=b.insertRow();r.forEach(v=>tr.insertCell().textContent=v)}
- $('t').append(b);$('xl').disabled=$('pdf').disabled=!works.length;say(works.length+' कामे')}
-function render(){if(key()=='asset')return renderAsset();if(key()=='4b')return render4b();const k=key(),cols=F[k],f=$('from').value,t=$('to').value;let rows,note='',warn='';
+ done(`${list.length} कामे (On Going / Completed)`+(src.miss?`. ${src.miss} कामांचा जॉब कार्ड क्रमांक मिळाला नाही`:''),list.length)}
+const PER=14;
+/* 4 अ व 4 ब साठी एकच कामांची यादी: मजुरी नोंदींवरून, पहिल्या तारखेनुसार */
+function payWorks(){const f=$('from').value,t=$('to').value;let page=1;
+ return group(oldFirst(src.rows.filter(r=>within(iso(r[4]),f,t)),r=>iso(r[4])),r=>r[11]).map(([code,rs])=>{
+  const w={code,page,name:(src.names[code]||'').replace(/\(?\s*\d{7,}\/[^)\s]+\s*\)?/,'').trim(),
+   rows:group(rs,r=>r[3]).map(([m,x],i)=>[String(i+1),m,'',String(add(x,7)),String(add(x,8)),'']),days:String(add(rs,7)),amount:String(add(rs,8))};
+  page+=Math.max(1,Math.ceil(w.rows.length/PER));return w})}
+function render4(){const works=payWorks(),cols=F['4a'],reg=src.reg?src.reg.rows:[],used=new Set();
+ const rows=works.map((w,n)=>{let r=reg.find(x=>x.some(v=>(CODE.exec(v)||[])[0]===w.code));
+  if(!r&&w.name)r=reg.find(x=>!x.some(v=>CODE.test(v))&&x.some(v=>clean(v)===clean(w.name)));if(r)used.add(r);
+  return cols.map((c,i)=>i==0?String(n+1):i==1?`${w.name}\n${w.code}`:i==cols.length-1?String(w.page):r&&map[i]!=null?r[map[i]]:'')});
+ const place=`राज्य: MAHARASHTRA | जिल्हा: ${txt('district')} | तालुका: ${txt('taluka')} | ग्रामपंचायत: ${txt('gp')}`;
+ out={key:'4',works,rows,place};$('place').textContent=txt('register')+' - '+place;$('t').replaceChildren();
+ const body=()=>$('t').appendChild(document.createElement('tbody'));
+ const line=(b,r,tag='td')=>{const tr=b.insertRow();r.forEach(v=>{const c=document.createElement(tag);c.textContent=v;c.style.whiteSpace='pre-line';tr.append(c)});return tr};
+ const title=(b,v)=>{line(b,[v],'th').cells[0].colSpan=cols.length};
+ let b=body();title(b,'नोंदवही क्र. 4 भाग अ');line(b,cols,'th');rows.forEach(r=>line(b,r));
+ b=body();title(b,'नोंदवही क्र. 4 भाग ब');
+ for(const w of works){title(b,`पृष्ठ क्र. ${w.page}: ${w.name} ${w.code}`);line(b,['अ. क्र.','हजेरीपत्रक क्रमांक','Wage list क्रमांक','मनुष्य दिवस','मजुरी रक्कम','प्रलंबीत'],'th');w.rows.forEach(r=>line(b,r));line(b,['','','एकूण',w.days,w.amount,''])}
+ $('xl').disabled=$('pdf').disabled=!works.length;
+ const extra=reg.length-used.size,missing=works.length-used.size;
+ done(`4 अ व 4 ब: ${works.length} कामे`+(src.regErr?`. Work Register माहिती आली नाही (${src.regErr})`:missing?`. ${missing} कामांचे मान्यता / अंदाज रकाने Work Register मध्ये न सापडल्याने रिकामे`:'')+(extra>0?`. Work Register मधील ${extra} ओळी मजुरी यादीत नसल्याने घेतल्या नाहीत`:'')+(src.bad?.length?`. ${src.bad.length} कामांची माहिती आली नाही, पुन्हा आणा`:''),works.length)}
+function render(){if(key()=='asset')return renderAsset();if(key()=='4')return render4();const k=key(),cols=F[k],f=$('from').value,t=$('to').value;let rows,note='',warn='';
  if(k=='3'){rows=reg3(paid(oldFirst(src.rows.filter(r=>within(iso(r[4]),f,t)),r=>iso(r[4])).sort((a,b)=>a[12].localeCompare(b[12])),src.dates));warn=src.info||'. अदायगी दिनांक e-Muster वरून आलेले नाहीत'}
  else if(k=='1d'){const p=oldFirst(src.pay.rows.filter(x=>within(iso(x[4]),f,t)),x=>iso(x[4]));
   rows=renum(oldFirst(reg1d(src.rows,p).map((r,i)=>r),r=>iso(p.find(x=>x[3]===r[7]&&x[11]===r[6])?.[4])));
@@ -148,16 +168,17 @@ function render(){if(key()=='asset')return renderAsset();if(key()=='4b')return r
  const h=document.createElement('thead'),b=document.createElement('tbody');
  [cols,...rows].forEach((r,i)=>{const tr=(i?b:h).insertRow();if(i&&r.some(v=>v.includes?.('एकूण')))tr.style.fontWeight='bold';r.forEach(v=>{const c=document.createElement(i?'td':'th');c.textContent=v;tr.append(c)})});
  const pr=h.insertRow(0),pc=document.createElement('th');pr.className='po';pc.colSpan=cols.length;pc.textContent=CREDIT;pr.append(pc);$('t').replaceChildren(h,b);if(note){const c=b.insertRow().insertCell();c.colSpan=cols.length;c.textContent=note}
- $('xl').disabled=$('pdf').disabled=false;say((rows.length?rows.length+' ओळी':'या कालावधीत माहिती नाही')+warn+(src.bad?.length?`. ${src.bad.length} कामांची माहिती आली नाही`:''))}
-function show(d){src=d;const manual=['4a','7'].includes(key());map=manual?guess():[];$('map').hidden=!manual;
- if(manual)$('mapbox').replaceChildren(...F[key()].map((c,i)=>{const l=document.createElement('label'),s=document.createElement('select');l.textContent=(i+1)+'. '+c;
+ $('xl').disabled=$('pdf').disabled=false;done((rows.length?rows.length+' ओळी':'या कालावधीत माहिती नाही')+warn+(src.bad?.length?`. ${src.bad.length} कामांची माहिती आली नाही`:''),rows.length)}
+function show(d){src=d;const manual=['4','7'].includes(key()),fk=key()=='4'?'4a':key();map=manual?guess():[];$('map').hidden=!manual;
+ if(manual)$('mapbox').replaceChildren(...F[fk].map((c,i)=>{const l=document.createElement('label'),s=document.createElement('select');l.textContent=(i+1)+'. '+c;
   s.add(new Option('रिकामे',''));src.head.forEach((h,j)=>s.add(new Option(h||'कॉलम '+(j+1),j)));s.value=map[i]??'';
   s.onchange=()=>{map[i]=s.value===''?null:+s.value;render();try{localStorage.setItem('map'+key(),JSON.stringify({head:src.head.join(),m:map}))}catch(e){}};l.append(s);return l}));
  render()}
 $('get').onclick=async()=>{if(blank())return say('या नोंदवहीचा रिकामा नमुना Excel ने घ्या');if(!$('gp').value)return say('आधी ग्रामपंचायत निवडा');
- const k=key(),gp=$('gp').value;clearData();say('माहिती येत आहे, थांबा…');
- try{const d=await get();if(k==key()&&gp==$('gp').value)show(d)}catch(e){say(e.message)}};
-$('file').onchange=async e=>{const f=e.target.files[0];if(!f||blank())return;clearData();
+ const k=key(),gp=$('gp').value;clearData();loading=true;say('थोडा वेळ लागू शकतो…');
+ try{const d=await get();if(k==key()&&gp==$('gp').value){loading=false;show(d)}}catch(e){if(k==key()&&gp==$('gp').value){loading=false;say(e.message)}}};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f||blank())return;
+ if(key()=='4'){if(!src)return say('आधी माहिती आणा');try{src.reg=await api('/parse',{html:await f.text(),key:'x'});src.head=src.reg.head;src.regErr='';show(src)}catch(x){say(x.message)}e.target.value='';return}clearData();
  if(key()=='1d')return say('1 ड साठी सेव्ह केलेले पेज वापरता येत नाही');
  try{show(await api('/parse',{html:await f.text(),key:key()=='3'?'3':'x'}))}catch(x){say(x.message)}e.target.value=''};
 $('mfile').onchange=async e=>{if(!src||key()!='3'){e.target.value='';return say('आधी रजिस्टर 3 ची माहिती आणा')}

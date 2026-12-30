@@ -90,7 +90,7 @@ const formats=async()=>Object.fromEntries(Object.entries(FORMS).map(([k,f])=>[k,
 /* Excel: PDF सारखीच पाने */
 async function excel(d){const wb=new ExcelJS.Workbook(),sheets={},thin={style:'thin'};
  for(const p of pagesOf(d)){const t0=p.parts.find(x=>x.table).table,n=t0.widths.length;let ws=sheets[p.name],fresh=!ws;
-  if(fresh){ws=sheets[p.name]=wb.addWorksheet(p.name,{pageSetup:{paperSize:9,orientation:p.land?'landscape':'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.2,right:.2,top:.55,bottom:.3,header:.15,footer:.1}}});
+  if(fresh){ws=sheets[p.name]=wb.addWorksheet(p.name,{pageSetup:{paperSize:9,firstPageNumber:1,orientation:p.land?'landscape':'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.2,right:.2,top:.55,bottom:.3,header:.15,footer:.1}}});
    t0.widths.forEach((w,i)=>ws.getColumn(i+1).width=p.land?w:w*.9);ws.headerFooter.oddHeader=`&R&8${CREDIT}\nपान क्र. &P`;ws.r=0}
   else ws.getRow(ws.r).addPageBreak();
   if(fresh&&p.logo)ws.addImage(wb.addImage({base64:LOGO,extension:'jpeg'}),{tl:{col:0.1,row:0.1},ext:{width:80,height:Math.round(80*LOGO_RATIO)},editAs:'oneCell'});

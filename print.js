@@ -16,7 +16,7 @@ function buildPrint(){
    else{const t=part.table,tb=el('table',s,null,t.form?'form':''),g=el('colgroup',tb),sum=t.widths.reduce((a,b)=>a+b,0);for(const w of t.widths)el('col',g).style.width=100*w/sum+'%';
     body=el('tbody',tb);t.head.forEach(r=>cells(body,r));(t.form||[]).forEach(r=>cells(body,r));if(!p.flow)t.rows.forEach(r=>cells(body,r.concat(Array(t.widths.length-r.length).fill(''))))}}
   return{s,body}};
- for(const p of pages){if(!p.flow){sheet(p);continue}
+ let prev;for(const p of pages){if(p.name!==prev){no=0;prev=p.name}if(!p.flow){sheet(p);continue}
   const t=p.parts.find(x=>x.table).table;let pg=sheet(p),count=0;
   for(const r of t.rows){let tr=cells(pg.body,r);count++;if(pg.s.offsetHeight>H&&count>1){tr.remove();pg=sheet(p);cells(pg.body,r);count=1}}
   if(pg.s.offsetHeight)for(let i=0;i<60;i++){const tr=cells(pg.body,Array(t.widths.length).fill(''));if(pg.s.offsetHeight>H){tr.remove();break}}}
