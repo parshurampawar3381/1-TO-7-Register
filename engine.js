@@ -7,7 +7,8 @@ const MUSTER=START.split('homestciti')[0]+"state_html/emuster_wagelist_rpt.aspx?
 const waiting={};let seq=0,refs={};
 window._done=(id,html,url,err)=>{const w=waiting[id];if(!w)return;delete waiting[id];if(!err)window.lastPage={url,html};err?w.no(new Error(err)):w.ok({doc:html_(html),url})};
 const html_=h=>new DOMParser().parseFromString(h,'text/html');
-const page=(url,pick)=>new Promise((ok,no)=>{const id=++seq;waiting[id]={ok,no};Android.fetch(id,url,refs[url]||'',pick||'')});
+const page=(url,pick)=>/^login:/.test(url)?gpPages[url]||(gpPages[url]=loginPage(url).catch(e=>{delete gpPages[url];throw e})):new Promise((ok,no)=>{const id=++seq;waiting[id]={ok,no};Android.fetch(id,url,refs[url]||'',pick||'')});
+const gpPages={};
 const join=(h,base)=>{const u=new URL(h,base).href;refs[u]=base;return u};
 const text=el=>{const w=el.ownerDocument.createTreeWalker(el,4),a=[];while(w.nextNode())a.push(w.currentNode.data);return a.join(' ').replace(/\s+/g,' ').trim()};
 const anchors=d=>[...d.querySelectorAll('a[href]')];
@@ -16,7 +17,17 @@ const cellsOf=tr=>[...tr.cells].map(text);
 const leaf=d=>[...d.querySelectorAll('table')].filter(t=>!t.querySelector('table'));
 function grid(table){const used={},out=[];[...table.rows].forEach((tr,r)=>{const row=[];let c=0;const fill=()=>{while(used[r+','+c]!==undefined){row.push(used[r+','+c]);c++}};
  for(const td of tr.cells){fill();const v=text(td);for(let i=0;i<td.colSpan;i++){for(let k=1;k<td.rowSpan;k++)used[(r+k)+','+c]=v;row.push(v);c++}}fill();out.push([tr,row])});return out}
-async function links(level,url){const{doc,url:base}=await page(url||START);
+/* homestciti वरून यादी न मिळाल्यास loginframegp च्या dropdown मधून */
+async function links(level,url){const byLogin=/^login:/.test(url||'');
+ if(!byLogin)for(let i=0;i<2;i++){try{return await portalLinks(level,url)}catch(e){}}
+ const q=k=>(new RegExp('[?&]'+k+'_code=(\\d+)').exec(url||'')||[])[1],codes=[q('district'),q('block')].filter(Boolean),n=['district','taluka','gp'].indexOf(level);
+ if(codes.length!==n)throw new Error('यादी मिळाली नाही. जिल्हा पुन्हा निवडा.');
+ const{doc}=await page(LOGIN,'@@LIST:'+['2026-2027',...codes].join('|')),want=['district','block','panch'][n];
+ const sel=[...doc.querySelectorAll('select')].find(s=>s.options.length&&s.options[0].textContent.toLowerCase().includes(want));
+ const key=['district','block','panchayat'],out=[...(sel?sel.options:[])].filter(o=>/^\d+$/.test(o.getAttribute('value')||'')&&+o.getAttribute('value')>0)
+  .map(o=>({name:o.textContent.trim(),url:'login:?'+[...codes,o.getAttribute('value')].map((c,i)=>key[i]+'_code='+c).join('&')}));
+ if(!out.length)throw new Error('पोर्टलवर यादी सापडली नाही. इंटरनेट / पोर्टल तपासून पुन्हा प्रयत्न करा.');return out}
+async function portalLinks(level,url){const{doc,url:base}=await page(url||START);
  const test={district:h=>h.includes('Homedist'),taluka:h=>h.includes('PoIndexFrame'),gp:h=>h.includes('IndexFrame.aspx')&&!h.includes('PoIndexFrame')}[level];
  const out=anchors(doc).filter(a=>test(a.getAttribute('href'))&&text(a)).map(a=>({name:text(a),url:join(a.getAttribute('href'),base)}));
  if(!out.length)throw new Error('पोर्टलवर यादी सापडली नाही. पुन्हा प्रयत्न करा.');return out}
@@ -117,6 +128,7 @@ async function excel(d){const wb=new ExcelJS.Workbook(),sheets={},thin={style:'t
  return wb.xlsx.writeBuffer()}
 /* loginframegp: आर्थिक वर्ष → जिल्हा → तालुका → पंचायत → Proceed */
 const LOGIN=START.split('homestciti')[0]+'loginframegp.aspx?salogin=Y&state_code=18';
+function loginPage(gp){const c=['district','block','panchayat'].map(k=>(new RegExp('[?&]'+k+'_code=(\\d+)').exec(gp)||[])[1]);return page(LOGIN,'@@FY:2026-2027|'+c.join('|'))}
 async function yearReport(gp,y,part,label){const q=k=>(new RegExp('[?&]'+k+'_code=(\\d+)','i').exec(gp)||[])[1],c=['district','block','panchayat'].map(q);
  if(c.some(x=>!x))throw new Error('पंचायत कोड सापडला नाही');
  const{doc,url}=await page(LOGIN,`@@FY:${y}-${y+1}|${c.join('|')}`);

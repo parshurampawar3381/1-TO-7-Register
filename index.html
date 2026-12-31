@@ -92,6 +92,7 @@ function clearData(){loading=false;say('');src=out=null;$('t').replaceChildren()
 async function load(i,url){say('यादी येत आहे…');try{const a=await api('/links',{level:L[i],url});if(i&&url!==$(L[i-1]).value)return;
  $(L[i]).replaceChildren(new Option('निवडा',''),...a.map(x=>new Option(x.name,x.url)));say('')}catch(e){say(e.message)}}
 L.forEach((id,i)=>$(id).onchange=()=>{L.slice(i+1).forEach(n=>$(n).replaceChildren());cache={};clearData();works();if(i<2&&$(id).value)load(i+1,$(id).value)});
+$('district').onclick=()=>{if($('district').options.length<2)load(0)};
 $('register').onchange=()=>{clearData();works();if(blank())say('या नोंदवहीचा डेटा अजून जोडलेला नाही; रिकामा नमुना डाउनलोड करता येईल')};
 for(let y=2026;y>=2006;y--)$('year').add(new Option(`${y}-${y+1}`,y));
 $('year').onchange=()=>{const y=+$('year').value;$('from').value=y?y+'-04-01':'';$('to').value=y?(y+1)+'-03-31':'';if(src)render()};
