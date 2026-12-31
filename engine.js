@@ -132,11 +132,6 @@ async function excel(d){const wb=new ExcelJS.Workbook(),sheets={},thin={style:'t
 /* loginframegp: आर्थिक वर्ष → जिल्हा → तालुका → पंचायत → Proceed */
 const LOGIN=START.split('homestciti')[0]+'loginframegp.aspx?salogin=Y&state_code=18';
 function loginPage(gp){const c=['district','block','panchayat'].map(k=>(new RegExp('[?&]'+k+'_code=(\\d+)').exec(gp)||[])[1]);return page(LOGIN,'@@FY:2026-2027|'+c.join('|'))}
-async function yearReport(gp,y,part,label){const q=k=>(new RegExp('[?&]'+k+'_code=(\\d+)','i').exec(gp)||[])[1],c=['district','block','panchayat'].map(q);
- if(c.some(x=>!x))throw new Error('पंचायत कोड सापडला नाही');
- const{doc,url}=await page(LOGIN,`@@FY:${y}-${y+1}|${c.join('|')}`);
- const a=anchors(doc).find(a=>a.getAttribute('href').toLowerCase().includes(part))||anchors(doc).find(a=>n_(text(a))===n_(label));
- if(!a)throw new Error(label+' लिंक सापडली नाही');return page(join(a.getAttribute('href'),url))}
 async function api(p,b){
  if(p=='/asset')return asset(b);if(p=='/links')return links(b.level,b.url);if(p=='/formats')return formats();if(p=='/works')return portalWorks(b.gp);if(p=='/muster')return muster(b);
  if(p=='/musterfile')return musterFile(html_(b.html));if(p=='/excel')return excel(b);
