@@ -25,9 +25,9 @@ const table=(cols,rows,numbers)=>({...grid_(cols,numbers),rows:rows.map(r=>phys(
 /* सर्व पाने: [{name,land,flow,parts:[{title}|{line}|{table}]}] */
 function pagesOf(out){
  if(out.key=='4'){const A=FORMS['4a'];return[{name:'4 भाग अ',land:true,flow:true,logo:true,parts:[{title:A.title},{line:out.place},{table:table(A.cols,out.rows)}]},
-  ...out.works.flatMap(w=>Array.from({length:Math.max(1,Math.ceil(w.rows.length/PER))},(_,i,a)=>{const last=(i+1)*PER>=w.rows.length;return{name:'4 भाग ब',land:true,land:true,parts:[{title:'नोंदवही क्र. IV, भाग – ब\nREGISTER - IV - B'},{line:`कामानिहाय कामाचा संकेतांक व कामाचे नांव (WORK WISE DETAIL OF WORK CODE / WORK NAME): ${w.name}  ${w.code}`},
+  ...out.works.flatMap(w=>Array.from({length:w.sheets},(_,i,a)=>{const last=(i+1)*PER>=w.rows.length;return{name:'4 भाग ब',land:true,land:true,parts:[{title:'नोंदवही क्र. IV, भाग – ब\nREGISTER - IV - B'},{line:`कामानिहाय कामाचा संकेतांक व कामाचे नांव (WORK WISE DETAIL OF WORK CODE / WORK NAME): ${w.name}  ${w.code}`},
    {line:'मजूरी अदायगीची (Payment) माहिती',center:true},{table:table(PAY.w,[...w.rows.slice(i*PER,(i+1)*PER),...(last?[['','','एकूण',w.days,w.amount,'']]:[])],false)},
-   ...(last?[{line:'साहित्याचे देयक अदायगी (Payment) बाबतची माहिती',center:true},{table:table(PAY.m,[...[1,2,3,4,5].map(()=>[]),['','','एकूण']],false)}]:[])]}}))]}
+   ...(last?[{line:'साहित्याचे देयक अदायगी (Payment) बाबतची माहिती',center:true},{table:table(PAY.m,[...w.mat,...Array.from({length:Math.max(0,5-w.mat.length)},()=>[]),['','','एकूण','',w.matTotal]],false)}]:[])]}}))]}
  if(out.key=='asset')return out.assets.flatMap((a,i)=>{
    const desc=[a.person&&'लाभधारक: '+a.person,a.name&&'कामाचे नांव: '+a.name,'Work ID: '+a.code].filter(Boolean).join(', ');
    const row=(x,y,z)=>z==null?[{t:x},{t:y,cs:2}]:[{t:x},{t:y},{t:z}];

@@ -71,6 +71,10 @@ async function asset(d){note('Work Expenditure पेज उघडत आहे�
  if(!all.length)throw new Error('Work Expenditure पेजवर कामे सापडली नाहीत. पुन्हा प्रयत्न करा.');
  note('List of work येत आहे…');const l=await page(await gpReport(d.gp,'list_of_work','List of work'));
  const info=new Map(workTable(l.doc).map(x=>[CODE.exec(x.text)[0],{category:x.r[x.col(/category/)]||'',id:x.r[x.col(/asset/)]||''}]));
+ const lack=()=>all.some(x=>!(info.get(CODE.exec(x.text)[0])||{}).id);
+ for(let y=2026,fail=0;y>=2012&&fail<3&&lack();y--){note(`Asset ID: List of work ${y}-${y+1} …`);
+  try{const p=await yearReport(d.gp,y,'list_of_work','List of work');fail=0;
+   for(const x of workTable(p.doc)){const c=CODE.exec(x.text)[0],id=x.r[x.col(/asset/)]||'',o=info.get(c);if(!o||!o.id)info.set(c,{category:x.r[x.col(/category/)]||o?.category||'',id})}}catch(e){fail++}}
  const out=[];let miss=0,n=0;
  for(const{tr,r,col,text:cell}of all){n++;const status=r[col(/status/)]||'';if(!/^(on\s*going|completed|physically\s*completed)$/i.test(status))continue;
   note(`काम ${n}/${all.length} …`);
@@ -107,6 +111,13 @@ async function excel(d){const wb=new ExcelJS.Workbook(),sheets={},thin={style:'t
     for(const row of t.form||[]){const r=++ws.r;let col=1;for(const x of row){cell(r,col,x.cs||1,1,x.t,{box:true,align:'left',size:11});col+=x.cs||1}ws.getRow(r).height=48}
     for(const row of t.rows){const r=++ws.r;row.concat(Array(n-row.length).fill('')).forEach((v,i)=>cell(r,i+1,1,1,v,{box:true}));if(!p.flow)ws.getRow(r).height=p.land?18:60}}}}
  return wb.xlsx.writeBuffer()}
+/* loginframegp: आर्थिक वर्ष → जिल्हा → तालुका → पंचायत → Proceed */
+const LOGIN=START.split('homestciti')[0]+'loginframegp.aspx?salogin=Y&state_code=18';
+async function yearReport(gp,y,part,label){const q=k=>(new RegExp('[?&]'+k+'_code=(\\d+)','i').exec(gp)||[])[1],c=['district','block','panchayat'].map(q);
+ if(c.some(x=>!x))throw new Error('पंचायत कोड सापडला नाही');
+ const{doc,url}=await page(LOGIN,`@@FY:${y}-${y+1}|${c.join('|')}`);
+ const a=anchors(doc).find(a=>a.getAttribute('href').toLowerCase().includes(part))||anchors(doc).find(a=>n_(text(a))===n_(label));
+ if(!a)throw new Error(label+' लिंक सापडली नाही');return page(join(a.getAttribute('href'),url))}
 async function api(p,b){
  if(p=='/asset')return asset(b);if(p=='/links')return links(b.level,b.url);if(p=='/formats')return formats();if(p=='/works')return portalWorks(b.gp);if(p=='/muster')return muster(b);
  if(p=='/musterfile')return musterFile(html_(b.html));if(p=='/excel')return excel(b);
