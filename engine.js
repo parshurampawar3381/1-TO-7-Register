@@ -88,7 +88,7 @@ async function workList(gp){note('List of work (All) येत आहे…');co
  for(let i=0;i<3&&!out.size;i++){const{doc}=await page(u,'@@ALL');
   for(const x of workTable(doc)){const code=CODE.exec(x.text)[0],key=code.toUpperCase();let status=x.r[x.col(/status/)]||'';if(!STATUS.test(status))status=x.r.find(v=>STATUS.test(v))||'';
    if(!status||out.has(key))continue;const name=x.text.replace(/\(?\s*\d{7,}\/[^)\s]+\s*\)?/,'').trim()||x.r[x.col(/workname/)]||'';
-   out.set(key,{code,name,status:status.trim(),category:x.r[x.col(/category/)]||'',id:assetId(x),fy:x.r[x.col(/financialyear/)]||x.r[x.col(/year/)]||''})}}
+   out.set(key,{code,name,status:status.trim(),category:x.r[x.col(/category/)]||'',id:assetId(x),priority:x.r[x.col(/priority/)]||'',fy:x.r[x.col(/financialyear/)]||x.r[x.col(/year/)]||''})}}
  if(!out.size)throw new Error('List of work मध्ये कामे वाचता आली नाहीत. पुन्हा प्रयत्न करा.');return[...out.values()]}
 const tally=list=>[['Completed',/^completed?$/i],['Physically Completed',/physically/i],['Ongoing',/going/i]].map(([n,k])=>`${n} ${list.filter(x=>k.test(x.status)).length}`).join(', ');
 async function asset(d){const list=await workList(d.gp);let e,all=[];
@@ -112,7 +112,7 @@ const formats=async()=>Object.fromEntries(Object.entries(FORMS).map(([k,f])=>[k,
 /* Excel: PDF सारखीच पाने */
 async function excel(d){const wb=new ExcelJS.Workbook(),sheets={},thin={style:'thin'};
  for(const p of pagesOf(d)){const t0=p.parts.find(x=>x.table).table,n=t0.widths.length;let ws=sheets[p.name],fresh=!ws;
-  if(fresh){ws=sheets[p.name]=wb.addWorksheet(p.name,{pageSetup:{paperSize:9,firstPageNumber:1,orientation:p.land?'landscape':'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.2,right:.2,top:.55,bottom:.3,header:.15,footer:.1}}});
+  if(fresh){ws=sheets[p.name]=wb.addWorksheet(p.name,{pageSetup:{paperSize:9,firstPageNumber:1,orientation:p.land?'landscape':'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.2,right:.2,top:.5,bottom:.1,header:.15,footer:0}}});
    t0.widths.forEach((w,i)=>ws.getColumn(i+1).width=p.land?w:w*.9);ws.headerFooter.oddHeader=`&R&8${CREDIT}\nपान क्र. &P`;ws.r=0}
   else ws.getRow(ws.r).addPageBreak();
   if(fresh&&p.logo)ws.addImage(wb.addImage({base64:LOGO,extension:'jpeg'}),{tl:{col:0.1,row:0.1},ext:{width:80,height:Math.round(80*LOGO_RATIO)},editAs:'oneCell'});
@@ -127,7 +127,7 @@ async function excel(d){const wb=new ExcelJS.Workbook(),sheets={},thin={style:'t
        for(let a=0;a<rs;a++)for(let b=0;b<cs;b++)taken.add((r+a)+','+(col+b));cell(r,col,cs,rs,x.t,{box:true});if(rs==1)lines=Math.max(lines,x.t.split('\n').length);col+=cs}ws.getRow(r).height=13*lines});
     ws.r+=t.head.length;if(p.flow&&t.head.length)ws.pageSetup.printTitlesRow=`1:${ws.r}`;
     for(const row of t.form||[]){const r=++ws.r;let col=1;for(const x of row){cell(r,col,x.cs||1,1,x.t,{box:true,align:'left',size:11});col+=x.cs||1}ws.getRow(r).height=48}
-    for(const row of t.rows){const r=++ws.r;row.concat(Array(n-row.length).fill('')).forEach((v,i)=>cell(r,i+1,1,1,v,{box:true}));if(!p.flow)ws.getRow(r).height=p.land?18:60}}}}
+    for(const row of t.rows){const r=++ws.r;row.concat(Array(n-row.length).fill('')).forEach((v,i)=>cell(r,i+1,1,1,v,{box:true}));if(!p.flow)ws.getRow(r).height=p.land?15:60}}}}
  return wb.xlsx.writeBuffer()}
 /* loginframegp: आर्थिक वर्ष → जिल्हा → तालुका → पंचायत → Proceed */
 const LOGIN=START.split('homestciti')[0]+'loginframegp.aspx?salogin=Y&state_code=18';

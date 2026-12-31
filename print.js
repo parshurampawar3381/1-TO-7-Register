@@ -1,9 +1,9 @@
 /* PDF: नोंदवहीच्या पानासारखी रचना */
 function buildPrint(){
- const pages=pagesOf(out),land=pages[0].land,W=land?1050:720,H=land?700:1000;
+ const pages=pagesOf(out),land=pages[0].land,W=land?1050:720,H=land?742:1062;
  let pp=document.getElementById('pp'),st=document.getElementById('ps');
  if(!pp){pp=document.createElement('div');pp.id='pp';document.body.append(pp);st=document.createElement('style');st.id='ps';document.head.append(st)}
- st.textContent=`@page{size:A4 ${land?'landscape':'portrait'};margin:7mm}#pp{position:absolute;left:-9999px;top:0;width:${W}px}
+ st.textContent=`@page{size:A4 ${land?'landscape':'portrait'};margin:6mm 6mm 2mm}#pp{position:absolute;left:-9999px;top:0;width:${W}px}
  .sheet{color:#000;background:#fff;font-size:10px}.sheet div{white-space:pre-line;text-align:center}.sheet .l{text-align:left;font-size:12px;margin:4px 0}.sheet .t{font-weight:700;font-size:13px}.sheet .t:first-line{font-size:18px}
  .sheet table{width:100%;border-collapse:collapse;table-layout:fixed;margin:3px 0}.sheet td{border:1px solid #000;padding:1px 2px;white-space:pre-line;overflow-wrap:anywhere;text-align:center;vertical-align:middle;font-size:${land?8.5:11}px;height:${land?16:34}px}
  .sheet .form td{text-align:left;padding:8px;font-size:13px;height:56px}
