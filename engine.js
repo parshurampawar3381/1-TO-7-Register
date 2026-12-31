@@ -18,8 +18,11 @@ const leaf=d=>[...d.querySelectorAll('table')].filter(t=>!t.querySelector('table
 function grid(table){const used={},out=[];[...table.rows].forEach((tr,r)=>{const row=[];let c=0;const fill=()=>{while(used[r+','+c]!==undefined){row.push(used[r+','+c]);c++}};
  for(const td of tr.cells){fill();const v=text(td);for(let i=0;i<td.colSpan;i++){for(let k=1;k<td.rowSpan;k++)used[(r+k)+','+c]=v;row.push(v);c++}}fill();out.push([tr,row])});return out}
 /* homestciti वरून यादी न मिळाल्यास loginframegp च्या dropdown मधून */
-async function links(level,url){const byLogin=/^login:/.test(url||'');
- if(!byLogin)for(let i=0;i<2;i++){try{return await portalLinks(level,url)}catch(e){}}
+async function links(level,url){
+ if(/^login:/.test(url||''))return loginLinks(level,url);
+ try{return await portalLinks(level,url)}catch(e){if(url)throw e;
+  try{return await loginLinks(level)}catch(x){throw new Error(`जिल्हा यादी आली नाही. कारण: ${e.message} | ${x.message}`)}}}
+async function loginLinks(level,url){
  const q=k=>(new RegExp('[?&]'+k+'_code=(\\d+)').exec(url||'')||[])[1],codes=[q('district'),q('block')].filter(Boolean),n=['district','taluka','gp'].indexOf(level);
  if(codes.length!==n)throw new Error('यादी मिळाली नाही. जिल्हा पुन्हा निवडा.');
  const{doc}=await page(LOGIN,'@@LIST:'+['2026-2027',...codes].join('|')),want=['district','block','panch'][n];
