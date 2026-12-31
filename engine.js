@@ -66,20 +66,24 @@ async function gpReport(gp,part,label){for(let i=1;i<=3;i++){const{doc,url}=awai
 function workTable(doc){const out=[];for(const t of doc.querySelectorAll('table')){const g=grid(t),first=g.findIndex(([tr,r])=>/^\d+\.?$/.test(r[0]||'')&&r.some(v=>CODE.test(v)));if(first<0)continue;
   const label=g[first][1].map((_,c)=>n_([...new Set(g.slice(0,first).map(x=>x[1][c]).filter(v=>v&&!/^\d+$/.test(v)))].join(' ')));
   for(const[tr,r]of g.slice(first))if(/^\d+\.?$/.test(r[0])&&r.some(v=>CODE.test(v)))out.push({tr,r,text:r.find(v=>CODE.test(v)),col:(...w)=>label.findIndex(l=>w.every(x=>x.test(l)))})}return out}
-async function asset(d){note('Work Expenditure पेज उघडत आहे…');const eu=await gpReport(d.gp,'expwork','Work Expenditure');let e,all=[];
- for(let i=0;i<3&&!all.length;i++){note(`कामांची यादी येत आहे… (${i+1}/3)`);e=await page(eu,i?'@View Report':'');all=workTable(e.doc)}
- if(!all.length)throw new Error('Work Expenditure पेजवर कामे सापडली नाहीत. पुन्हा प्रयत्न करा.');
- note('List of work येत आहे…');const l=await page(await gpReport(d.gp,'list_of_work','List of work'));
- const info=new Map(workTable(l.doc).map(x=>[CODE.exec(x.text)[0],{category:x.r[x.col(/category/)]||'',id:x.r[x.col(/asset/)]||''}]));
- const lack=()=>all.some(x=>!(info.get(CODE.exec(x.text)[0])||{}).id);
- for(let y=2026,fail=0;y>=2012&&fail<3&&lack();y--){note(`Asset ID: List of work ${y}-${y+1} …`);
-  try{const p=await yearReport(d.gp,y,'list_of_work','List of work');fail=0;
-   for(const x of workTable(p.doc)){const c=CODE.exec(x.text)[0],id=x.r[x.col(/asset/)]||'',o=info.get(c);if(!o||!o.id)info.set(c,{category:x.r[x.col(/category/)]||o?.category||'',id})}}catch(e){fail++}}
+/* R5.IPPE → List of work (सर्व पर्याय All): Completed, Physically Completed, Ongoing कामे */
+const STATUS=/^\s*(on[\s-]*going|completed?|physically[\s-]*completed?)\s*$/i;
+/* Asset ID रकाना: 'Asset Category' सारखा दुसरा रकाना चुकून घेऊ नये */
+const assetId=x=>{for(const k of[/asset(.*)?(id(?![a-z])|idno|identification|number|no\.?$)/,/assetid|uniqueid/,/asset(?!.*(categ|name|type|status|date))/]){const i=x.col(k);if(i>=0){const v=(x.r[i]||'').trim();if(/\d/.test(v))return v}}return''};
+async function workList(gp){note('List of work (All) येत आहे…');const u=await gpReport(gp,'list_of_work','List of work'),out=new Map();
+ for(let i=0;i<3&&!out.size;i++){const{doc}=await page(u,'@@ALL');
+  for(const x of workTable(doc)){const code=CODE.exec(x.text)[0],key=code.toUpperCase();let status=x.r[x.col(/status/)]||'';if(!STATUS.test(status))status=x.r.find(v=>STATUS.test(v))||'';
+   if(!status||out.has(key))continue;const name=x.text.replace(/\(?\s*\d{7,}\/[^)\s]+\s*\)?/,'').trim()||x.r[x.col(/workname/)]||'';
+   out.set(key,{code,name,status:status.trim(),category:x.r[x.col(/category/)]||'',id:assetId(x),fy:x.r[x.col(/financialyear/)]||x.r[x.col(/year/)]||''})}}
+ if(!out.size)throw new Error('List of work मध्ये कामे वाचता आली नाहीत. पुन्हा प्रयत्न करा.');return[...out.values()]}
+const tally=list=>[['Completed',/^completed?$/i],['Physically Completed',/physically/i],['Ongoing',/going/i]].map(([n,k])=>`${n} ${list.filter(x=>k.test(x.status)).length}`).join(', ');
+async function asset(d){const list=await workList(d.gp);let e,all=[];
+ try{const eu=await gpReport(d.gp,'expwork','Work Expenditure');for(let i=0;i<3&&!all.length;i++){e=await page(eu,i?'@View Report':'@@ALL');all=workTable(e.doc)}}catch(err){}
+ const spent=new Map(all.map(x=>[CODE.exec(x.text)[0].toUpperCase(),x]));
  const out=[];let miss=0,n=0;
- for(const{tr,r,col,text:cell}of all){n++;const status=r[col(/status/)]||'';if(!/^(on\s*going|completed|physically\s*completed)$/i.test(status))continue;
-  note(`काम ${n}/${all.length} …`);
-  const code=CODE.exec(cell)[0],x=info.get(code)||{},exp=w=>col(/expenditure/,w),rs=(...ws)=>String(Math.round(ws.reduce((s,w)=>s+(+r[exp(w)]||0),0)*100000));
-  const a={code,name:cell.replace(/\(?\s*\d{7,}\/[^)\s]+\s*\)?/,'').trim(),status,fy:r[col(/financialyear/)]||'',category:x.category||r[col(/workcategory/)]||'',id:x.id||'',
+ for(const w of list){n++;note(`काम ${n}/${list.length} …`);
+  const{tr,r,col}=spent.get(w.code.toUpperCase())||{tr:null,r:[],col:()=>-1},exp=k=>col(/expenditure/,k),rs=(...ws)=>r.length?String(Math.round(ws.reduce((s,k)=>s+(+r[exp(k)]||0),0)*100000)):'';
+  const a={code:w.code,name:w.name,status:w.status,fy:r[col(/financialyear/)]||w.fy,category:w.category||r[col(/workcategory/)]||'',id:w.id,
    days:r[col(/mandays|persondays/)]||'',wage:rs(/(?<!semi)(?<!semi-)unskilled/),material:rs(/semiskilled/,/(?<!un)(?<!semi)skilled/,/material/),card:'',person:''};
   const reg=col(/registration/),link=reg>=0&&tr.cells[reg]&&tr.cells[reg].querySelector('a[href]');
   if(link){try{const h=link.getAttribute('href');if(h.startsWith('javascript'))throw 0;const p=await page(join(h,e.url)),cards=[],names=[];
@@ -89,7 +93,7 @@ async function asset(d){note('Work Expenditure पेज उघडत आहे�
      if(!cards.length)throw 0;a.card=cards.join(', ');a.person=names.join(', ')}catch(err){miss++}}
   out.push(a)}
  const serial=a=>+a.code.split('/').pop()||0;out.sort((a,b)=>a.fy.localeCompare(b.fy)||serial(a)-serial(b));
- return{assets:out,miss}}
+ return{assets:out,miss,counts:tally(list)}}
 const formats=async()=>Object.fromEntries(Object.entries(FORMS).map(([k,f])=>[k,f.cols.map(x=>x.h.replace(/\n/g,' '))]));
 /* Excel: PDF सारखीच पाने */
 async function excel(d){const wb=new ExcelJS.Workbook(),sheets={},thin={style:'thin'};
