@@ -12,7 +12,10 @@ const ids=['district','taluka','gp'],sel=id=>document.getElementById(id),msg=t=>
 let isAdmin=false;
 /* स्वतःचे गाव निवडून ठेवणे (लिंक दर वेळी बदलू शकतात म्हणून नावावरून) */
 async function pin(p){for(let i=0;i<3;i++){await load(i,i?sel(ids[i-1]).value:undefined);const o=[...sel(ids[i]).options].find(o=>o.text==p[ids[i]]);if(!o)throw new Error(sel('msg').textContent||FAIL);sel(ids[i]).value=o.value;sel(ids[i]).disabled=true}msg('')}
-function free(){ids.forEach(id=>sel(id).disabled=false);box.replaceChildren();main.style.display=''}
+function free(){ids.forEach(id=>sel(id).disabled=false);box.replaceChildren();main.style.display='';sync()}
+/* लॉगिननंतरच टॅब; Excel फक्त ॲडमिनसाठी */
+function sync(){sel('tabs').style.display=main.style.display=='none'?'none':'';sel('xl').style.display=isAdmin?'':'none'}
+new MutationObserver(sync).observe(main,{attributes:true,attributeFilter:['style']});
 function retry(text){main.style.display='none';const c=card(text||FAIL);button(c,'पुन्हा प्रयत्न करा',gate)}
 const save=r=>localStorage.setItem('village',JSON.stringify({mobile:r.mobile,token:r.token}));
 const check=()=>{const p=profile();return call({action:'check',mobile:p.mobile,token:p.token})};
@@ -69,5 +72,5 @@ function admin(){main.style.display='none';const c=card('ॲडमिन');
   catch(e){alert(FAIL)}};
  button(c,'प्रवेश करा',()=>list());button(c,'रद्द',gate)}
 let taps=0,last=0;document.querySelector('.br img').onclick=()=>{const now=Date.now();taps=now-last<1500?taps+1:1;last=now;if(taps==7){taps=0;admin()}};
-gate();
+sync();gate();
 })();

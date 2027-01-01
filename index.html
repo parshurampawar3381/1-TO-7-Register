@@ -1,5 +1,5 @@
 <!doctype html><html lang="mr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>मनरेगा नोंदवही</title>
+<title>VB - G RAM G 1 ते 7 नोंदवह्या - महाराष्ट्र</title>
 <style>
 body{font-family:'Nirmala UI',Mangal,sans-serif;margin:0;background:#f3f7f4;color:#17251d}
 header{background:#14533a;color:#fff;padding:14px 20px;font-size:22px}
@@ -13,7 +13,7 @@ td,th{border:1px solid #789;padding:4px 6px;vertical-align:top}th{background:#d5
 input[type=checkbox]{width:auto}label{flex-basis:100%;min-width:0}.b button{margin:4px 0}}
 body{background:linear-gradient(160deg,#fff4e0,#e8f7ee 45%,#e6f0ff);min-height:100vh;margin:0}
 header{background:linear-gradient(90deg,#0b5d3b,#1565c0);padding:6px 12px 10px;font-size:19px;font-weight:700}
-.cr{text-align:right;font-size:10px;font-weight:400;color:#ffe9a8}.br{display:flex;align-items:center;gap:10px}
+.cr{text-align:right;font-size:10px;font-weight:400;color:#ffe9a8}.br{display:flex;align-items:center;justify-content:center;gap:10px;text-align:center}.br img{flex:none}
 .br img{width:52px;height:52px;border-radius:50%;background:#fff}
 .card,details{background:#fff;border-radius:14px;box-shadow:0 3px 12px #0002;padding:14px;margin-bottom:12px;border-top:5px solid #f28c28}
 .card+.card{border-top-color:#1565c0}select,input{border:1px solid #9bb8a8;border-radius:8px;background:#fbfffc}
@@ -31,7 +31,7 @@ th{background:#ffe3b8}tbody tr:nth-child(even){background:#f2f8ff}.po{display:no
 #top #msg:not(:empty){position:static;margin:0 8px 8px;font-size:18px;white-space:pre-line;max-height:28vh;overflow:auto}
 @media print{#top{display:none}}
 </style>
-<div id="top"><header><div class="cr">विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300</div><div class="br"><img src="logo.png" alt=""><span>मनरेगा नोंदवही - महाराष्ट्र</span></div></header>
+<div id="top"><header><div class="cr">विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300</div><div class="br"><img src="logo.png" alt=""><span>VB - G RAM G 1 ते 7 नोंदवह्या - महाराष्ट्र</span></div></header>
 <nav id="tabs"></nav><p id="msg"></p></div>
 <main>
 <div class="f card">
@@ -82,7 +82,7 @@ const renum=rows=>rows.map((r,n)=>[String(n+1),...r.slice(1)]);
 /*end*/
 const CREDIT='विकसक: GRS- परशुराम नामदेव पवार, धावडशी, सातारा, 9049254300';
 const $=i=>document.getElementById(i),L=['district','taluka','gp'];let F={},src=null,out=null,map=[],cache={};
-let loading=false;const say=t=>$('msg').textContent=loading&&t?'कृपया थांबा, रजिस्टरची माहिती आणत आहे…\n'+t:t,done=(t,ok)=>say(ok?'✅ माहिती पूर्ण आली. आता फाईल तयार करा (Excel / PDF)\n'+t:t),key=()=>$('register').value;
+let loading=false;const say=t=>$('msg').textContent=loading&&t?'कृपया थांबा, रजिस्टरची माहिती आणत आहे…\n'+t:t,done=(t,ok)=>say(ok?'✅ माहिती पूर्ण आली. आता फाईल तयार करा\n'+t:t),key=()=>$('register').value;
 const txt=id=>$(id).value?$(id).selectedOptions[0].text:'';
 const blank=()=>false;
 function clearData(){loading=false;say('');src=out=null;$('t').replaceChildren();$('place').textContent='';$('map').hidden=true;$('pdf').disabled=true;$('xl').disabled=!blank()}
@@ -131,7 +131,7 @@ function renderAsset(){const f=$('from').value,t=$('to').value,list=src.assets.f
  const gp=txt('gp'),taluka=txt('taluka'),district=txt('district');out={key:'asset',rows:[],assets:list,gp,taluka,district,place:''};
  const el=(tag,text)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;return x},table=rows=>{const tb=el('tbody');rows.forEach(r=>{const tr=el('tr');r.forEach(v=>tr.append(el('td',v)));tb.append(tr)});return tb};
  $('place').textContent='मत्तेचा तपशील (भाग अ व ब)';$('t').replaceChildren();
- const rows=[];list.forEach((a,n)=>{rows.push(['भाग - अ : मत्तेचा तपशील',''],['गावाचे नांव',gp],['पत्ता',`ता. ${taluka}, जि. ${district}`],['मत्तेचा ओळख क्रमांक (ID)',a.id],['मत्तेचे नांव',a.name],['मत्तेचा प्रवर्ग',a.category],['मत्तेचे वर्णन',[a.person&&'लाभधारक: '+a.person,a.name&&'कामाचे नांव: '+a.name,'Work ID: '+a.code].filter(Boolean).join(', ')],['पूर्ण झाल्याचा दिनांक',''],['लाभधारक - नांव',a.person],['लाभधारक - जॉब कार्ड क्रमांक',a.card],['अभिसरण योजनेचे नांव',''],
+ const rows=[];list.forEach((a,n)=>{rows.push(['भाग - अ : मत्तेचा तपशील',''],['गावाचे नांव',gp],['पत्ता',`ता. ${taluka}, जि. ${district}`],['मत्तेचा ओळख क्रमांक (ID)',a.id],['मत्तेचे नांव',a.name],['मत्तेचा प्रवर्ग',a.category],['मत्तेचे वर्णन',[a.person&&'लाभधारक: '+a.person,a.name&&'कामाचे नांव: '+a.name,'Work ID: '+a.code].filter(Boolean).join(', ')],['पूर्ण झाल्याचा दिनांक',a.done||''],['लाभधारक - नांव',a.person],['लाभधारक - जॉब कार्ड क्रमांक',a.card],['अभिसरण योजनेचे नांव',''],
   ['भाग - ब : मत्तेच्या कामाचा तपशील',''],['अ. क्र.',String(n+1)],['कामाचा ओळख क्रमांक',a.code],['काम पुर्ण झाल्याचा दिनांक',''],['कामाचे नांव',a.name],['निर्माण झालेले मनुष्यदिन',a.days],['खर्च (रु) - मजुरी दर',a.wage],['खर्च (रु) - साहित्य व कुशल/अर्धकुशल',a.material],['खर्च (रु) - इतर योजनेतून',''],['नाव व स्वाक्षरी',''],[' ',' ']);});
  const cut=rows.findIndex(r=>r[0].startsWith('भाग - ब')),size=rows.length/(list.length||1);
  for(let i=0;i<rows.length;i+=size)for(const part of[rows.slice(i,i+cut),rows.slice(i+cut,i+size-1)]){const tb=table([[CREDIT,''],...part]);tb.className='pg';$('t').append(tb)}
@@ -167,18 +167,39 @@ function partB(doc){const wage=[],mat=[];
   for(const r of g.slice(i)){if(r.length!==cols.length||/total|एकूण/i.test(r.join(' '))||(r[1]=='2'&&r[2]=='3'))continue;
    const v=idx.map(c=>c>=0?r[c]||'':'');if(!v.slice(0,4).some(x=>/\d/.test(x)))continue;(isMat?mat:wage).push(v)}}
  return{wage,mat}}
-async function register4(gp){say('Work Register येत आहे…');const url=await reportUrl(gp,'4a');
- const{rows,head}=registerRows(await allYears(url,'Work Register'));if(!rows.length)throw new Error('Work Register मध्ये कामे सापडली नाहीत');
- let got=0,fail=0;
- for(const[n,w]of rows.entries()){if(!w.link)continue;say(`भाग ब: काम ${n+1}/${rows.length} …`);
+/* Dynamic Work Details report: New, Approved, Suspended, Deleted सोडून सर्व कामे */
+const DYN='https://vbgramgrep.dord.gov.in/VBGRAMG/dynamic_work_details_new.aspx?payload=F0YUT6SiXYeMlEVF2WWncUZuL0Xi1mVs16F1Yq3W5JUAb185hzh6oYkhpBFBvYh8W9-So9FhG6w-KRe3pRzdpawO2b8z_FLUMmy73Lh8vVDXJQl8pcdtCigKkugIourvjNzB3hhuU1WM5S-e46Z9zGsONrc4D-KOP2TYlAWkYriA67zJ9Dpy_LQ5pag2XuFp',SKIP=/new|approv|suspend|delet/i;
+const slash=v=>/^\d{2}-\d{2}-\d{4}/.test(v)?v.slice(0,10).replace(/-/g,'/'):/\d{2}\/\d{2}\/\d{4}/.test(v)?v:'';
+async function dynWorks(){say('Dynamic Work report येत आहे…');
+ const{doc}=await page(DYN,'@@DYN:'+['MAHARASHTRA',txt('district'),txt('taluka'),txt('gp')].join('|')),out=new Map();
+ for(const t of leaf(doc).length?leaf(doc):doc.querySelectorAll('table')){const g=grid(t).map(x=>x[1]),first=g.findIndex(r=>r.some(v=>CODE.test(v)));if(first<0)continue;
+  const head=g.slice(0,first);
+  for(const r of g.slice(first)){const c=r.findIndex(v=>CODE.test(v));if(c<0)continue;
+   const v=(re,off)=>{const i=r.map((_,k)=>norm(head.map(h=>h[k]||'').join(' '))).findIndex(x=>re.test(x));return(r[i>=0?i:c+off]||'').trim()};
+   const code=CODE.exec(r[c])[0],status=v(/workstatus/,-1);if(!status||SKIP.test(status)||out.has(code.toUpperCase()))continue;
+   out.set(code.toUpperCase(),{code,status,fy:v(/finyr|finyear|financialyear/,-2),name:v(/workname/,1),category:v(/^(?!.*master).*workcategory/,3),agency:v(/agency/,6),
+    labour:v(/(estimat|sanction).*(?<!semi-?)(unskill|labou?r|wage)/,7),material:v(/(estimat|sanction).*material/,8),id:'',
+    paidW:v(/paidsinceinception.*wages/,16),paidM:v(/paidsinceinception.*material/,17),days:v(/totalmandays/,18),
+    started:slash(v(/workstarteddate/,25)),completed:slash(v(/completeddate/,26)),jcn:v(/jcn/,27)})}}
+ if(!out.size)throw new Error('Dynamic report मध्ये कामे वाचता आली नाहीत');return[...out.values()]}
+async function register4(gp){let list=null,note=[];
+ try{list=await dynWorks()}catch(e){note.push('Dynamic report आला नाही ('+e.message+'), Work Register ची कामे घेतली')}
+ let reg={rows:[],head:null};
+ try{say('Work Register येत आहे…');reg=registerRows(await allYears(await reportUrl(gp,'4a'),'Work Register'))}catch(e){if(!list)throw e;note.push('Work Register आला नाही')}
+ let rows=reg.rows;
+ if(list){const by=new Map(reg.rows.map(w=>[codeOf(w.r),w]));
+  rows=list.map(x=>{const w=by.get(x.code.toUpperCase()),r=w?[...w.r]:Array(12).fill('');while(r.length<12)r.push('');
+   if(!w)r[1]=`${x.name} (${x.code})`;r[5]=x.agency||r[5];r[9]=x.labour||r[9];r[10]=x.material||r[10];r[6]=x.started||r[6];r[8]=x.completed||r[8];return{r,link:w?.link||''}})}
+ if(!rows.length)throw new Error('कामे सापडली नाहीत');
+ let got=0,tried=0,fail=0;
+ for(const[n,w]of rows.entries()){if(!w.link)continue;say(`भाग ब: काम ${n+1}/${rows.length} …`);tried++;
   try{w.b=partB((await page(w.link)).doc);if(w.b.wage.length||w.b.mat.length)got++}catch(e){fail++}
-  if(!got&&n>=7)break}
- let note='';
- if(!got){note='भाग ब कामाच्या लिंकवरून वाचता आला नाही, म्हणून वेतन अहवालावरून घेतला';
-  try{const pay=await allPay(gp);for(const w of rows){const rs=pay.rows.filter(x=>String(x[11]).toUpperCase()===codeOf(w.r));
-   w.b={wage:group(rs,x=>x[3]).map(([m,x])=>[m,'',String(add(x,7)),String(add(x,8)),'']),mat:[],first:rs.map(x=>x[4]).filter(x=>iso(x)).sort((a,b)=>iso(a).localeCompare(iso(b)))[0]}}}
-  catch(e){note='भाग ब ची माहिती आली नाही: '+e.message}}
- return{rows,head,note,fail}}
+  if(!got&&tried>=8)break}
+ const need=rows.filter(w=>!got||!w.link||!w.b);
+ if(need.length)try{const pay=await allPay(gp);for(const w of need){const rs=pay.rows.filter(x=>String(x[11]).toUpperCase()===codeOf(w.r));
+   w.b={wage:group(rs,x=>x[3]).map(([m,x])=>[m,'',String(add(x,7)),String(add(x,8)),'']),mat:w.b?.mat||[],first:rs.map(x=>x[4]).filter(x=>iso(x)).sort((a,b)=>iso(a).localeCompare(iso(b)))[0]}}
+   note.push(`${need.length} कामांचा भाग ब वेतन अहवालावरून`)}catch(e){note.push('वेतन अहवाल आला नाही: '+e.message)}
+ return{rows,head:reg.head,note:note.join('. '),fail}}
 function render4(){const cols=F['4a'],f=$('from').value,t=$('to').value,sum=(a,i)=>a.length?String(Math.round(a.reduce((s,x)=>s+(+String(x[i]).replace(/,/g,'')||0),0)*100)/100):'';
  const firstDate=w=>iso(w.b?.first)||iso(w.r[6])||iso(w.r[3])||'';
  let list=src.rows.filter(w=>{if(!f&&!t)return true;return[...w.r,w.b?.first,...(w.b?.mat||[]).map(x=>x[2])].map(iso).some(x=>x&&within(x,f,t))});

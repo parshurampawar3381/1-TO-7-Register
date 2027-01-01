@@ -91,16 +91,19 @@ async function workList(gp){note('List of work (All) येत आहे…');co
    out.set(key,{code,name,status:status.trim(),category:x.r[x.col(/category/)]||'',id:assetId(x),priority:x.r[x.col(/priority/)]||'',fy:x.r[x.col(/financialyear/)]||x.r[x.col(/year/)]||''})}}
  if(!out.size)throw new Error('List of work मध्ये कामे वाचता आली नाहीत. पुन्हा प्रयत्न करा.');return[...out.values()]}
 const tally=list=>[['Completed',/^completed?$/i],['Physically Completed',/physically/i],['Ongoing',/going/i]].map(([n,k])=>`${n} ${list.filter(x=>k.test(x.status)).length}`).join(', ');
-async function asset(d){const list=await workList(d.gp);let e,all=[];
- try{const eu=await gpReport(d.gp,'expwork','Work Expenditure');for(let i=0;i<3&&!all.length;i++){e=await page(eu,i?'@View Report':'@@ALL');all=workTable(e.doc)}}catch(err){}
- const spent=new Map(all.map(x=>[CODE.exec(x.text)[0].toUpperCase(),x]));
+async function asset(d){let list;
+ try{list=await dynWorks();try{const ids=new Map((await workList(d.gp)).map(x=>[x.code.toUpperCase(),x]));for(const x of list){const y=ids.get(x.code.toUpperCase());if(y){x.id=y.id;x.category=x.category||y.category;x.name=y.name||x.name}}}catch(e){}}
+ catch(e){list=await workList(d.gp)}const spent=new Map(),regLink=x=>{const i=x.col(/registration/);return i>=0&&x.tr.cells[i]?.querySelector('a[href]')};
+ try{const eu=await gpReport(d.gp,'expwork','Work Expenditure');for(const pick of['','@@ALL','@View Report']){if(pick=='@View Report'&&spent.size)break;
+   try{const e=await page(eu,pick);for(const x of workTable(e.doc)){const c=CODE.exec(x.text)[0].toUpperCase(),old=spent.get(c);if(!old||!regLink(old)&&regLink(x))spent.set(c,{...x,url:e.url})}}catch(err){}}}catch(err){}
  const out=[];let miss=0,n=0;
  for(const w of list){n++;note(`काम ${n}/${list.length} …`);
-  const{tr,r,col}=spent.get(w.code.toUpperCase())||{tr:null,r:[],col:()=>-1},exp=k=>col(/expenditure/,k),rs=(...ws)=>r.length?String(Math.round(ws.reduce((s,k)=>s+(+r[exp(k)]||0),0)*100000)):'';
+  const{tr,r,col,url}=spent.get(w.code.toUpperCase())||{tr:null,r:[],col:()=>-1},exp=k=>col(/expenditure/,k),rs=(...ws)=>r.length?String(Math.round(ws.reduce((s,k)=>s+(+r[exp(k)]||0),0)*100000)):'';
   const a={code:w.code,name:w.name,status:w.status,fy:r[col(/financialyear/)]||w.fy,category:w.category||r[col(/workcategory/)]||'',id:w.id,
    days:r[col(/mandays|persondays/)]||'',wage:rs(/(?<!semi)(?<!semi-)unskilled/),material:rs(/semiskilled/,/(?<!un)(?<!semi)skilled/,/material/),card:'',person:''};
+  if(w.days!==undefined){a.days=w.days;a.wage=w.paidW;a.material=w.paidM;a.card=w.jcn;a.done=w.completed}
   const reg=col(/registration/),link=reg>=0&&tr.cells[reg]&&tr.cells[reg].querySelector('a[href]');
-  if(link){try{const h=link.getAttribute('href');if(h.startsWith('javascript'))throw 0;const p=await page(join(h,e.url)),cards=[],names=[];
+  if(link){try{const h=link.getAttribute('href');if(h.startsWith('javascript'))throw 0;const p=await page(join(h,url)),cards=[],names=[];
      for(const t of leaf(p.doc)){let col=-1;for(const[,row]of grid(t)){const m=/[A-Z]{2}-\d{2}-\d{3}-\d{3}-\d{3}\/[\w-]+/.exec(row.join(' '));
        if(m){if(!cards.includes(m[0]))cards.push(m[0]);const nm=(row[col]||'').replace(m[0],'').trim();if(nm&&!names.includes(nm))names.push(nm)}
        else{const i=row.findIndex(c=>/applicant|name|नाव|नांव/i.test(c)&&!/work|village|father/i.test(c));if(i>=0)col=i}}}
