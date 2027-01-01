@@ -136,7 +136,7 @@ function renderAsset(){const f=$('from').value,t=$('to').value,list=src.assets.f
  const cut=rows.findIndex(r=>r[0].startsWith('भाग - ब')),size=rows.length/(list.length||1);
  for(let i=0;i<rows.length;i+=size)for(const part of[rows.slice(i,i+cut),rows.slice(i+cut,i+size-1)]){const tb=table([[CREDIT,''],...part]);tb.className='pg';$('t').append(tb)}
  $('xl').disabled=$('pdf').disabled=!list.length;
- done(`${list.length} कामे (${src.counts}). Asset ID: ${list.filter(a=>a.id).length}/${list.length}`+(src.miss?`. ${src.miss} कामांचा जॉब कार्ड क्रमांक मिळाला नाही`:''),list.length)}
+ done(`${list.length} कामे (${src.counts}). Asset ID: ${list.filter(a=>a.id).length}/${list.length}`+(src.info||'')+(src.miss?`. ${src.miss} कामांचा जॉब कार्ड क्रमांक मिळाला नाही`:''),list.length)}
 const PER=20;
 /* R6 → Work Register: भाग अ त्याच पानावरून, भाग ब कामाच्या लिंकवरून */
 const yearSel=doc=>[...doc.querySelectorAll('select')].find(x=>[...x.options].some(o=>/^\d{4}-\d{4}$/.test(o.textContent.trim())));

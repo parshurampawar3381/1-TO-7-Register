@@ -93,24 +93,28 @@ async function workList(gp){note('List of work (All) येत आहे…');co
 const tally=list=>[['Completed',/^completed?$/i],['Physically Completed',/physically/i],['Ongoing',/going/i]].map(([n,k])=>`${n} ${list.filter(x=>k.test(x.status)).length}`).join(', ');
 async function asset(d){let list;
  try{list=await dynWorks();try{const ids=new Map((await workList(d.gp)).map(x=>[x.code.toUpperCase(),x]));for(const x of list){const y=ids.get(x.code.toUpperCase());if(y){x.id=y.id;x.category=x.category||y.category;x.name=y.name||x.name}}}catch(e){}}
- catch(e){list=await workList(d.gp)}const spent=new Map(),regLink=x=>{const i=x.col(/registration/);return i>=0&&x.tr.cells[i]?.querySelector('a[href]')};
- try{const eu=await gpReport(d.gp,'expwork','Work Expenditure');for(const pick of['','@@ALL','@View Report']){if(pick=='@View Report'&&spent.size)break;
-   try{const e=await page(eu,pick);for(const x of workTable(e.doc)){const c=CODE.exec(x.text)[0].toUpperCase(),old=spent.get(c);if(!old||!regLink(old)&&regLink(x))spent.set(c,{...x,url:e.url})}}catch(err){}}}catch(err){}
- const out=[];let miss=0,n=0;
+ catch(e){list=await workList(d.gp)}
+ /* Work Expenditure: मूळ पद्धत (साधे पान, नंतर View Report); उरलेली कामे असतील तरच All */
+ const spent=new Map();let spentError='';
+ const add=e=>{for(const x of workTable(e.doc)){const c=CODE.exec(x.text)[0].toUpperCase();if(!spent.has(c))spent.set(c,{...x,url:e.url})}};
+ try{note('Work Expenditure पेज उघडत आहे…');const eu=await gpReport(d.gp,'expwork','Work Expenditure');
+  for(let i=0;i<3&&!spent.size;i++)add(await page(eu,i?'@View Report':''));
+  if(list.some(w=>!spent.has(w.code.toUpperCase())))add(await page(eu,'@@ALL'))}catch(err){spentError=err.message}
+ const out=[];let miss=0,n=0,links=0,cardsRead=0;
  for(const w of list){n++;note(`काम ${n}/${list.length} …`);
   const{tr,r,col,url}=spent.get(w.code.toUpperCase())||{tr:null,r:[],col:()=>-1},exp=k=>col(/expenditure/,k),rs=(...ws)=>r.length?String(Math.round(ws.reduce((s,k)=>s+(+r[exp(k)]||0),0)*100000)):'';
   const a={code:w.code,name:w.name,status:w.status,fy:r[col(/financialyear/)]||w.fy,category:w.category||r[col(/workcategory/)]||'',id:w.id,
    days:r[col(/mandays|persondays/)]||'',wage:rs(/(?<!semi)(?<!semi-)unskilled/),material:rs(/semiskilled/,/(?<!un)(?<!semi)skilled/,/material/),card:'',person:''};
-  if(w.days!==undefined){a.days=w.days;a.wage=w.paidW;a.material=w.paidM;a.card=w.jcn;a.done=w.completed}
+  if(w.days!==undefined){a.days=a.days||w.days;a.wage=a.wage||w.paidW;a.material=a.material||w.paidM;a.card=w.jcn;a.done=w.completed}
   const reg=col(/registration/),link=reg>=0&&tr.cells[reg]&&tr.cells[reg].querySelector('a[href]');
-  if(link){try{const h=link.getAttribute('href');if(h.startsWith('javascript'))throw 0;const p=await page(join(h,url)),cards=[],names=[];
+  if(link){links++;try{const h=link.getAttribute('href');if(h.startsWith('javascript'))throw 0;const p=await page(join(h,url)),cards=[],names=[];
      for(const t of leaf(p.doc)){let col=-1;for(const[,row]of grid(t)){const m=/[A-Z]{2}-\d{2}-\d{3}-\d{3}-\d{3}\/[\w-]+/.exec(row.join(' '));
        if(m){if(!cards.includes(m[0]))cards.push(m[0]);const nm=(row[col]||'').replace(m[0],'').trim();if(nm&&!names.includes(nm))names.push(nm)}
        else{const i=row.findIndex(c=>/applicant|name|नाव|नांव/i.test(c)&&!/work|village|father/i.test(c));if(i>=0)col=i}}}
-     if(!cards.length)throw 0;a.card=cards.join(', ');a.person=names.join(', ')}catch(err){miss++}}
+     if(!cards.length)throw 0;a.card=cards.join(', ');a.person=names.join(', ');cardsRead++}catch(err){miss++}}
   out.push(a)}
  const serial=a=>+a.code.split('/').pop()||0;out.sort((a,b)=>a.fy.localeCompare(b.fy)||serial(a)-serial(b));
- return{assets:out,miss,counts:tally(list)}}
+ return{assets:out,miss,counts:tally(list),info:spentError?`. Work Expenditure आले नाही: ${spentError}`:`. Work Expenditure: ${out.filter(a=>spent.has(a.code.toUpperCase())).length}/${out.length} कामे, No.Registration लिंक ${links}, नाव व जॉब कार्ड वाचले ${cardsRead}`}}
 const formats=async()=>Object.fromEntries(Object.entries(FORMS).map(([k,f])=>[k,f.cols.map(x=>x.h.replace(/\n/g,' '))]));
 /* Excel: PDF सारखीच पाने */
 async function excel(d){const wb=new ExcelJS.Workbook(),sheets={},thin={style:'thin'};
