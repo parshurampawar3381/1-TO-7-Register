@@ -9,6 +9,7 @@ window._done=(id,html,url,err)=>{const w=waiting[id];if(!w)return;delete waiting
 const html_=h=>new DOMParser().parseFromString(h,'text/html');
 const page=(url,pick)=>/^login:/.test(url)?gpPages[url]||(gpPages[url]=loginPage(url).catch(e=>{delete gpPages[url];throw e})):new Promise((ok,no)=>{const id=++seq;waiting[id]={ok,no};Android.fetch(id,url,refs[url]||'',pick||'')});
 const gpPages={};
+const retry=async(f,n=3)=>{for(let i=1;;i++)try{return await f()}catch(e){if(i>=n)throw e;await new Promise(r=>setTimeout(r,2000*i))}};
 const join=(h,base)=>{const u=new URL(h,base).href;refs[u]=base;return u};
 const text=el=>{const w=el.ownerDocument.createTreeWalker(el,4),a=[];while(w.nextNode())a.push(w.currentNode.data);return a.join(' ').replace(/\s+/g,' ').trim()};
 const anchors=d=>[...d.querySelectorAll('a[href]')];
@@ -84,7 +85,8 @@ function workTable(doc){const out=[];for(const t of doc.querySelectorAll('table'
 const STATUS=/^\s*(on[\s-]*going|completed?|physically[\s-]*completed?)\s*$/i;
 /* Asset ID रकाना: 'Asset Category' सारखा दुसरा रकाना चुकून घेऊ नये */
 const assetId=x=>{for(const k of[/asset(.*)?(id(?![a-z])|idno|identification|number|no\.?$)/,/assetid|uniqueid/,/asset(?!.*(categ|name|type|status|date))/]){const i=x.col(k);if(i>=0){const v=(x.r[i]||'').trim();if(/\d/.test(v))return v}}return''};
-async function workList(gp){note('List of work (All) येत आहे…');const u=await gpReport(gp,'list_of_work','List of work'),out=new Map();
+const workList=gp=>retry(()=>workListOnce(gp));
+async function workListOnce(gp){note('List of work (All) येत आहे…');const u=await gpReport(gp,'list_of_work','List of work'),out=new Map();
  for(let i=0;i<3&&!out.size;i++){const{doc}=await page(u,'@@ALL');
   for(const x of workTable(doc)){const code=CODE.exec(x.text)[0],key=code.toUpperCase();let status=x.r[x.col(/status/)]||'';if(!STATUS.test(status))status=x.r.find(v=>STATUS.test(v))||'';
    if(!status||out.has(key))continue;const name=x.text.replace(/\(?\s*\d{7,}\/[^)\s]+\s*\)?/,'').trim()||x.r[x.col(/workname/)]||'';

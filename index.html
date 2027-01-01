@@ -45,7 +45,7 @@ th{background:#ffe3b8}tbody tr:nth-child(even){background:#f2f8ff}.po{display:no
 <div class="ctl card"><div class="f">
 <label>आर्थिक वर्ष<select id="year"><option value="">सर्व माहिती</option></select></label>
 <label>या तारखेपासून<input type="date" id="from"></label><label>या तारखेपर्यंत<input type="date" id="to"></label></div>
-<p class="b"><button id="get">माहिती आणा</button> <button id="xl" disabled>Excel डाउनलोड</button> <button id="pdf" disabled>PDF / प्रिंट</button></p></div>
+<p class="b"><button id="get">माहिती आणा</button> <button id="fresh" type="button" onclick="if(!loading){fresh=true;$('get').click();fresh=false}">ताजी माहिती</button> <button id="xl" disabled>Excel डाउनलोड</button> <button id="pdf" disabled>PDF / प्रिंट</button></p></div>
 <details><summary>पोर्टलवरून माहिती येत नसेल तर सेव्ह केलेले पेज निवडा</summary><input type="file" id="file" accept=".html,.htm,.txt" multiple></details>
 <details id="map" hidden><summary>कॉलम जुळवणी तपासा / बदला</summary><div id="mapbox" class="f"></div></details>
 <details><summary>रजिस्टर 3: सेव्ह केलेली मस्टर पेज निवडा (A/c Credited Date साठी)</summary><input type="file" id="mfile" accept=".html,.htm,.txt" multiple></details>
@@ -170,7 +170,8 @@ function partB(doc){const wage=[],mat=[];
 /* Dynamic Work Details report: New, Approved, Suspended, Deleted सोडून सर्व कामे */
 const DYN='https://vbgramgrep.dord.gov.in/VBGRAMG/dynamic_work_details_new.aspx?payload=F0YUT6SiXYeMlEVF2WWncUZuL0Xi1mVs16F1Yq3W5JUAb185hzh6oYkhpBFBvYh8W9-So9FhG6w-KRe3pRzdpawO2b8z_FLUMmy73Lh8vVDXJQl8pcdtCigKkugIourvjNzB3hhuU1WM5S-e46Z9zGsONrc4D-KOP2TYlAWkYriA67zJ9Dpy_LQ5pag2XuFp',SKIP=/new|approv|suspend|delet/i;
 const slash=v=>/^\d{2}-\d{2}-\d{4}/.test(v)?v.slice(0,10).replace(/-/g,'/'):/\d{2}\/\d{2}\/\d{4}/.test(v)?v:'';
-async function dynWorks(){say('Dynamic Work report येत आहे…');
+async function dynWorks(){let error;for(let i=1;i<=3;i++){try{return await dynOnce()}catch(e){error=e;if(i<3)say(`Dynamic report पुन्हा प्रयत्न ${i+1}/3 …`)}}throw error}
+async function dynOnce(){say('Dynamic Work report येत आहे…');
  const{doc}=await page(DYN,'@@DYN:'+['MAHARASHTRA',txt('district'),txt('taluka'),txt('gp')].join('|')),out=new Map();
  for(const t of leaf(doc).length?leaf(doc):doc.querySelectorAll('table')){const g=grid(t).map(x=>x[1]),first=g.findIndex(r=>r.some(v=>CODE.test(v)));if(first<0)continue;
   const head=g.slice(0,first);
@@ -241,9 +242,20 @@ function show(d){src=d;const manual=key()=='7',fk=key();map=manual?guess():[];$(
   s.add(new Option('रिकामे',''));src.head.forEach((h,j)=>s.add(new Option(h||'कॉलम '+(j+1),j)));s.value=map[i]??'';
   s.onchange=()=>{map[i]=s.value===''?null:+s.value;render();try{localStorage.setItem('map'+key(),JSON.stringify({head:src.head.join(),m:map}))}catch(e){}};l.append(s);return l}));
  render()}
+/* यशस्वी माहिती फोनमध्ये जतन: २४ तास लगेच दाखवणे, आणि पोर्टल बंद असल्यास शेवटची प्रत */
+const pack=(k,v)=>v instanceof Map?{$m:[...v]}:v instanceof Set?{$s:[...v]}:v,unpack=(k,v)=>v&&v.$m?new Map(v.$m):v&&v.$s?new Set(v.$s):v;
+const readSaved=id=>{try{return JSON.parse(localStorage.getItem(id),unpack)}catch(e){return null}};
+const complete=d=>!d.fail&&!d.failed&&!d.bad?.length&&!d.pay?.bad?.length&&!/आला नाही|आली नाही|आले नाही/.test((d.note||'')+(d.info||''));
+let fresh=false,savedNote='';
+async function saved(k,gp){const id=`save1:${gp}:${k}`,old=readSaved(id),when=()=>new Date(old.t).toLocaleString('en-IN');savedNote='';
+ if(old&&!fresh&&Date.now()-old.t<864e5){savedNote=`\nही ${when()} ची जतन केलेली माहिती आहे. पोर्टलवरून पुन्हा आणण्यासाठी "ताजी माहिती" दाबा.`;return old.d}
+ cache={};
+ try{const d=await get();if(complete(d)){try{localStorage.setItem(id,JSON.stringify({t:Date.now(),d},pack))}catch(e){}return d}
+  if(old){savedNote=`\nकाही माहिती आली नाही, म्हणून ${when()} ची जतन केलेली माहिती दाखवली.`;return old.d}return d}
+ catch(e){if(!old)throw e;savedNote=`\nपोर्टलवरून माहिती आली नाही (${e.message}). ${when()} ची जतन केलेली माहिती दाखवली.`;return old.d}}
 $('get').onclick=async()=>{if(blank())return say('या नोंदवहीचा रिकामा नमुना Excel ने घ्या');if(!$('gp').value)return say('आधी ग्रामपंचायत निवडा');
  const k=key(),gp=$('gp').value;clearData();loading=true;say('थोडा वेळ लागू शकतो…');
- try{const d=await get();if(k==key()&&gp==$('gp').value){loading=false;show(d);}}catch(e){if(k==key()&&gp==$('gp').value){loading=false;say(e.message)}}};
+ try{const d=await saved(k,gp);if(k==key()&&gp==$('gp').value){loading=false;show(d);if(savedNote)say($('msg').textContent+savedNote)}}catch(e){if(k==key()&&gp==$('gp').value){loading=false;say(e.message)}}};
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f||blank())return;
  if(key()=='asset'){if(!src)return say('आधी माहिती आणा');const ids=new Map();
   for(const x of e.target.files)for(const t of workTable(html_(await x.text()))){const v=assetId(t);if(v)ids.set(CODE.exec(t.text)[0].toUpperCase(),v)}
