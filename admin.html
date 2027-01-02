@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>अ‍ॅडमिन पॅनल</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap">
+<div class="topbar"><h1>अ‍ॅडमिन पॅनल</h1></div>
+<div id="menu"><button class="primary" data-tab="staff" onclick="location.hash='staff'">👷 कामगार</button>
+<button class="primary" data-tab="report" onclick="location.href='report.html'">📄 हजेरी पत्रक / प्रिंट</button>
+<button class="primary" data-tab="plan" onclick="location.href='admin-full.html#plan'">📅 सुट्ट्या व रजा नियोजन</button>
+<button class="primary" data-tab="admins" onclick="location.href='admins.html'">👥 अ‍ॅडमिन व त्यांचे डिव्हाइस</button>
+<button class="outline" id="more" hidden onclick="location.href='admin-full.html'">⚙️ डेव्हलपर सेटिंग्ज</button>
+<p>आवृत्ती 7</p><button class="outline" id="pbtn" hidden onclick="location.hash='posts'">🏷️ पद यादी</button>
+<button class="danger" id="out">लॉगआउट</button></div>
+<div id="postbox" hidden><button class="outline" onclick="location.hash=''">← यादी</button>
+<div class="card"><label>नवीन पद</label><input id="newpost"><button class="primary" id="addpost">पद जोडा</button></div><div id="plist"></div></div>
+<div id="staff" hidden><button class="outline" onclick="location.hash=''">← यादी</button>
+<div class="card"><h3>📍 नवीन कामाचे ठिकाण</h3><label>ठिकाणाचे नाव</label><input id="pname"><label>अंतर मर्यादा (मीटर)</label><input id="prad" type="number" value="100">
+<label>लोकेशन (lat, lon)</label><input id="ppos"><button class="outline" id="phere">सध्याचे लोकेशन घ्या</button><a id="pmap" target="_blank" hidden>🗺️ नकाशावर तपासा</a><button class="primary" id="padd">ठिकाण जोडा</button></div>
+<div class="card"><p>संस्था कोड: <b id="org"></b></p><label>नाव</label><input id="nm"><label>मोबाईल</label><input id="mob" type="tel" maxlength="10">
+<label>पद</label><input id="post" list="posts"><datalist id="posts"><option value="शिपाई"><option value="लिपिक"><option value="पाणीपुरवठा कर्मचारी"><option value="सफाई कामगार"><option value="दिवाबत्ती कर्मचारी"></datalist>
+<label>कामाचे ठिकाण</label><select id="loc"></select><button class="primary" id="save">सेव्ह करा</button><div id="m"></div></div><div id="list"></div></div></div>
+<script src="config.js"></script><script src="api.js"></script><script src="auth-guard.js"></script><script>
+const say = (t, ok) => { m.className = "msg " + (ok ? "ok" : "err"); m.textContent = t; };
+const run = async p => { try { const r = await p; say(r.message, r.success); if (r.success) load(); } catch (e) { say("जोडता आले नाही"); } };
+const button = (box, text, fn) => { const b = document.createElement("button"); b.className = "outline"; b.textContent = text; b.onclick = fn; box.append(b); };
+async function load() {
+  try {
+    const l = await Api.listLocations();
+    loc.innerHTML = ""; (l.locations || []).forEach(x => loc.add(new Option(x.name, x.locationId)));
+    const r = await callBackend({ action: "listStaff" });
+    if (!r.success) return say(r.message);
+    list.textContent = "एकूण कामगार: " + r.staff.length;
+    r.staff.forEach(s => {
+      const d = document.createElement("div"); d.className = "card";
+      d.textContent = s.name + " · " + s.mobile + " · " + (s.post || "पद नाही") + (s.face ? "" : " · चेहरा नोंद नाही");
+      button(d, "✏️ बदला", () => { nm.value = s.name; mob.value = s.mobile; mob.readOnly = true; post.value = s.post; loc.value = s.locationId; scrollTo(0, 0); });
+      button(d, "डिव्हाइस बदला", () => run(Api.resetDevice(s.mobile)));
+      button(d, "चेहरा रीसेट", () => { if (confirm(s.name + " ची चेहरा नोंदणी रीसेट करायची?")) run(Api.resetFaceEnrollment(s.mobile)); });
+      button(d, "आपत्कालीन हजेरी", () => location.href = (s.face ? "attendance.html" : "enroll.html") + "?mobile=" + encodeURIComponent(s.mobile));
+      button(d, "कमी करा", () => { if (confirm(s.name + " ला कमी करायचे?")) run(callBackend({ action: "removeStaff", mobileNumber: s.mobile })); });
+      list.append(d);
+    });
+  } catch (e) { say("यादी आणता आली नाही"); }
+}
+const mapLink = () => { pmap.hidden = !ppos.value.includes(","); pmap.href = "https://www.google.com/maps?q=" + encodeURIComponent(ppos.value); };
+ppos.oninput = mapLink;
+phere.onclick = async () => { try { const c = await where(); ppos.value = c.latitude + ", " + c.longitude; mapLink(); } catch (e) { say(e.message); alert(e.message); } };
+padd.onclick = async () => {
+  const [lat, lon] = ppos.value.split(",").map(Number);
+  if (!pname.value.trim() || !ppos.value.includes(",") || !Number.isFinite(lat) || !Number.isFinite(lon)) return alert("ठिकाणाचे नाव व लोकेशन भरा");
+  try {
+    const r = await Api.addWorkLocation({ name: pname.value.trim(), lat, lon, radiusMeters: Number(prad.value) || 100 });
+    alert(r.message); if (r.success) { pname.value = ""; load(); }
+  } catch (e) { alert("जोडता आले नाही"); }
+};
+save.onclick = async () => { await run(callBackend({ action: "saveStaff", mobileNumber: mob.value.trim(), name: nm.value.trim(), post: post.value.trim(), locationId: loc.value })); mob.readOnly = false; };
+let postList = [];
+function drawPosts() {
+  plist.innerHTML = ""; posts.innerHTML = "";
+  postList.forEach((p, i) => {
+    posts.append(new Option(p, p));
+    const d = document.createElement("div"); d.className = "card"; d.textContent = p;
+    button(d, "कमी करा", () => { if (confirm(p + " हे पद कमी करायचे?")) savePosts(postList.filter((_, n) => n !== i)); });
+    plist.append(d);
+  });
+}
+async function savePosts(next) {
+  try {
+    const r = await callBackend({ action: "savePosts", posts: next });
+    if (r.success) { postList = next; drawPosts(); newpost.value = ""; }
+    alert(r.message);
+  } catch (e) { alert("जोडता आले नाही"); }
+}
+addpost.onclick = () => { const p = newpost.value.replace(/,/g, " ").trim(); if (p && !postList.includes(p)) savePosts([...postList, p]); };
+const show = () => { const inPosts = location.hash === "#posts"; postbox.hidden = !inPosts; const on = location.hash === "#staff"; staff.hidden = !on; menu.hidden = on || inPosts; if (on) load(); };
+onhashchange = show; show();
+org.textContent = localStorage.getItem("orgCode");
+more.hidden = pbtn.hidden = localStorage.getItem("name") !== "Developer";
+callBackend({ action: "getConfig" }).then(c => {
+  if (!c.success) return;
+  if (more.hidden) document.querySelectorAll("[data-tab]").forEach(b => b.hidden = !c.tabs.includes(b.dataset.tab));
+  postList = c.posts; drawPosts();
+}).catch(() => {});
+out.onclick = () => { ["adminToken", "mobileNumber", "role", "name"].forEach(k => localStorage.removeItem(k)); location.replace("index.html"); };
+</script><script src="back.js"></script></body></html>
