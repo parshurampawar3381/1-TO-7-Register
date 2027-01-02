@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>अ‍ॅडमिन</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap"><div class="topbar"><h1>अ‍ॅडमिन व्यवस्थापन</h1></div><div id="links" class="card"></div><div id="list"></div>
+<div class="card"><label>नाव</label><input id="nm"><label>ईमेल</label><input id="em" type="email"><label>पासवर्ड (किमान ८)</label><input id="pw" type="password">
+<label>अ‍ॅडमिनचे लोकेशन (lat, lon)</label><input id="loc"><button class="outline" id="here">📍 सध्याचे लोकेशन घ्या</button><button class="primary" id="add">अ‍ॅडमिन तयार करा</button><div id="m"></div></div></div><script src="config.js"></script><script src="api.js"></script><script src="device.js"></script><script>
+const say = (t, ok) => { m.className = "msg " + (ok ? "ok" : "err"); m.textContent = t; };
+const coords = () => { const p = loc.value.split(",").map(Number); return loc.value.includes(",") && p.every(Number.isFinite) ? { lat: p[0], lon: p[1] } : {}; };
+const send = async data => { try { const r = await callBackend(data); say(r.message, r.success); if (r.success) load(); } catch (e) { say("जोडता आले नाही"); } };
+const button = (box, text, fn) => { const b = document.createElement("button"); b.className = "outline"; b.textContent = text; b.onclick = fn; box.append(b); };
+async function load() {
+  const r = await callBackend({ action: "listAdmins" });
+  if (!r.success) return say(r.message);
+  list.innerHTML = ""; links.innerHTML = ""; links.hidden = !r.dev;
+  if (r.dev) [["संस्थेची Sheet", r.sheet], ["मुख्य Sheet", r.master]].forEach(([t, u]) => { const a = document.createElement("a"); a.href = u; a.target = "_blank"; a.textContent = "📄 " + t; links.append(a, document.createElement("br")); });
+  r.admins.forEach(a => {
+    const d = document.createElement("div"); d.className = "card";
+    d.textContent = a.name + " · " + a.email + " · डिव्हाइस: " + (a.device || "नोंद नाही");
+    button(d, "डिव्हाइस बदला", () => { const reason = prompt("बदलण्याचे कारण:"); if (reason) send({ action: "resetAdminDevice", email: a.email, reason }); });
+    if (r.dev) {
+      button(d, "लोकेशन बदला (खालील)", () => coords().lat === undefined ? say("आधी खाली लोकेशन भरा") : send({ action: "setAdminLoc", email: a.email, ...coords() }));
+      button(d, "अ‍ॅडमिन बंद करा", () => { if (confirm(a.email + " बंद करायचा?")) send({ action: "removeAdmin", email: a.email }); });
+    }
+    list.append(d);
+  });
+}
+here.onclick = async () => { try { const c = await where(); loc.value = c.latitude + ", " + c.longitude; } catch (e) { say(e.message); } };
+add.onclick = () => send({ action: "addAdmin", name: nm.value, email: em.value, password: pw.value, ...coords() });
+load().catch(() => say("जोडता आले नाही"));
+</script><script src="back.js"></script></body></html>

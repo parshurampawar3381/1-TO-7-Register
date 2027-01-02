@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>अ‍ॅडमिन लॉगिन</title><link rel="stylesheet" href="style.css"></head><body>
+<div class="wrap"><div class="topbar"><h1>अ‍ॅडमिन लॉगिन</h1></div><div class="card">
+<label>ईमेल</label><input type="email" id="email">
+<label>पासवर्ड</label><input type="password" id="pw">
+<button class="primary" id="go">लॉगिन</button><button class="outline" id="forgot">पासवर्ड विसरलात?</button><div id="m"></div></div></div>
+<script src="config.js"></script><script src="api.js"></script><script src="device.js"></script><script>
+const $ = id => document.getElementById(id);
+const say = (t, ok) => { $("m").className = "msg " + (ok ? "ok" : "err"); $("m").textContent = t; };
+$("go").onclick = async () => {
+  say("तपासत आहे...", true);
+  let c;
+  try { c = await where(); } catch (e) { return say("लोकेशन चालू करा व परवानगी द्या"); }
+  try {
+    getDeviceId();
+    const req = { action: "adminLogin", email: $("email").value.trim(), password: $("pw").value,
+      lat: c.latitude, lon: c.longitude, accuracy: c.accuracy };
+    const r = await callBackend(req);
+    if (!r.success) return say(r.message);
+    Object.entries({ orgCode: r.orgCode, adminToken: r.token, mobileNumber: r.mobile, name: r.name, role: "developer" })
+      .forEach(([k, v]) => localStorage.setItem(k, v));
+    location.replace("admin.html");
+  } catch (e) { say("जोडता आले नाही"); }
+};
+$("forgot").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!email) return say("आधी ईमेल टाका");
+  try {
+    const s = await callBackend({ action: "forgot", email });
+    const otp = prompt(s.message + "\nOTP:");
+    const password = otp && prompt("नवीन पासवर्ड (किमान ८):");
+    if (!password) return;
+    const r = await callBackend({ action: "reset", email, otp, password });
+    say(r.message, r.success);
+  } catch (e) { say("जोडता आले नाही"); }
+};
+</script><script src="back.js"></script></body></html>

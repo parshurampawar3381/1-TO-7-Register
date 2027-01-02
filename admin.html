@@ -5,7 +5,7 @@
 <button class="primary" data-tab="plan" onclick="location.href='admin-full.html#plan'">📅 सुट्ट्या व रजा नियोजन</button>
 <button class="primary" data-tab="admins" onclick="location.href='admins.html'">👥 अ‍ॅडमिन व त्यांचे डिव्हाइस</button>
 <button class="outline" id="more" hidden onclick="location.href='admin-full.html'">⚙️ डेव्हलपर सेटिंग्ज</button>
-<p>आवृत्ती 8</p><button class="outline" id="pbtn" hidden onclick="location.hash='posts'">🏷️ पद यादी</button>
+<p>आवृत्ती 11</p><button class="outline" id="pbtn" hidden onclick="location.hash='posts'">🏷️ पद यादी</button>
 <button class="danger" id="out">लॉगआउट</button></div>
 <div id="postbox" hidden><button class="outline" onclick="location.hash=''">← यादी</button>
 <div class="card"><label>नवीन पद</label><input id="newpost"><button class="primary" id="addpost">पद जोडा</button></div><div id="plist"></div></div>
@@ -28,7 +28,7 @@ async function load() {
     list.textContent = "एकूण कामगार: " + r.staff.length;
     r.staff.forEach(s => {
       const d = document.createElement("div"); d.className = "card";
-      d.textContent = s.name + " · " + s.mobile + " · " + (s.post || "पद नाही") + (s.face ? "" : " · चेहरा नोंद नाही");
+      d.textContent = s.name + " · " + s.mobile + " · " + (s.post || "पद नाही") + (s.face ? "" : " · चेहरा नोंद नाही") + " · डिव्हाइस: " + (s.device || "नोंद नाही");
       button(d, "✏️ बदला", () => { nm.value = s.name; mob.value = s.mobile; mob.readOnly = true; post.value = s.post; loc.value = s.locationId; scrollTo(0, 0); });
       button(d, "डिव्हाइस बदला", () => run(Api.resetDevice(s.mobile)));
       button(d, "चेहरा रीसेट", () => { if (confirm(s.name + " ची चेहरा नोंदणी रीसेट करायची?")) run(Api.resetFaceEnrollment(s.mobile)); });
@@ -78,4 +78,4 @@ callBackend({ action: "getConfig" }).then(c => {
   postList = c.posts; drawPosts();
 }).catch(() => {});
 out.onclick = () => { ["adminToken", "mobileNumber", "role", "name"].forEach(k => localStorage.removeItem(k)); location.replace("index.html"); };
-</script><script src="back.js"></script></body></html>
+</script><script src="back.js"></script><!-- VERSION11 --></body></html>

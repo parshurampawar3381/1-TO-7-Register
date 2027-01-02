@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Developer</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap"><div class="topbar"><h1>Developer लॉगिन</h1></div><div class="card"><label>संस्था कोड</label><input id="org"><label>Developer पासवर्ड</label><input type="password" id="pw"><button class="primary" id="go">लॉगिन</button><div id="m"></div><a href="setup.html">संस्था बदला</a></div></div><script src="config.js"></script><script src="api.js"></script><script src="device.js"></script><script>
+org.value = localStorage.getItem("orgCode") || "";
+go.onclick = async () => {
+  try {
+    localStorage.setItem("orgCode", org.value.trim()); getDeviceId();
+    const r = await callBackend({ action: "devLogin", password: pw.value });
+    if (!r.success) { m.className = "msg err"; m.textContent = r.message; return; }
+    Object.entries({ adminToken: r.token, mobileNumber: r.mobile, name: r.name, role: "developer" }).forEach(([k, v]) => localStorage.setItem(k, v));
+    location.replace("admin.html");
+  } catch (e) { m.className = "msg err"; m.textContent = "जोडता आले नाही"; }
+};
+</script><script src="back.js"></script></body></html>

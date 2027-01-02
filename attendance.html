@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>हजेरी — Check-In/Out</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js" onerror="document.body.insertAdjacentHTML('afterbegin','<div style=&quot;background:#7A1F2B;color:#fff;padding:10px;text-align:center;font-size:12px;&quot;>चूक: face-api.js (चेहरा-ओळख इंजिन) लोड होऊ शकले नाही — इंटरनेट कनेक्शन तपासा</div>')"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="back-btn-row">
+    <button class="back-btn" onclick="history.back()">← मागे जा</button>
+  </div>
+
+  <div class="topbar" style="background:var(--maroon);">
+    <h1>हजेरी — सकाळ / दुपार</h1>
+    <p id="userNameLbl"></p>
+    <p data-app-name style="font-size:10px;opacity:.8;"></p>
+  </div>
+
+  <div id="dayStatusBox" class="msg ok" style="display:none;font-size:14px;text-align:center;font-weight:700;"></div>
+
+  <div id="workingUI">
+    <div id="gpsBox" class="msg ok">GPS तपासत आहे...</div>
+    <button class="outline" id="gpsRetryBtn" style="display:none;">📍 GPS पुन्हा मिळवा</button>
+    <div id="distanceBox" style="display:none;font-size:12.5px;text-align:center;font-weight:700;margin-top:8px;padding:8px;border-radius:8px;"></div>
+
+    <div class="video-frame"><video id="video" autoplay muted playsinline></video></div>
+    <div class="face-status" id="faceStatus">कॅमेरा सुरू होत आहे...</div>
+    <button class="outline" id="camRetryBtn" style="display:none;">📷 कॅमेरा पुन्हा सुरू करा</button>
+    <div id="msgBox"></div>
+    <p style="font-size:11.5px;text-align:center;color:#6b6a63;margin:10px 0 0;">
+      चेहरा स्क्रीनसमोर स्थिर ठेवा — हजेरी आपोआप नोंदवली जाईल, बटण दाबायची गरज नाही.
+    </p>
+
+    <button class="primary" id="morningBtn" disabled>🌅 सकाळची हजेरी</button>
+    <div id="morningWindowLbl" class="schedule-badge"></div>
+
+    <button class="primary" id="afternoonBtn" disabled style="margin-top:16px;">🌇 दुपारची हजेरी</button>
+    <div id="afternoonWindowLbl" class="schedule-badge"></div>
+
+    <div class="card" id="outdoorCard" style="margin-top:16px;">
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-top:0;">
+        <input type="checkbox" id="outdoorCheck" style="width:auto;"> 📍 आज कामानिमित्त नेमून दिलेल्या ठिकाणाबाहेर आहे
+      </label>
+      <div id="outdoorReasonWrap" style="display:none;margin-top:10px;">
+        <label>कारण व सध्याचे ठिकाण लिहा</label>
+        <input type="text" id="outdoorReasonInput" placeholder="उदा. तालुका कार्यालयात मीटिंगसाठी">
+        <p style="font-size:11px;color:#6b6a63;margin:8px 0 0;">
+          हे निवडल्यास कामाच्या ठिकाणाच्या GPS-मर्यादेची अट वगळली जाईल, पण चेहरा-ओळख व फोटो अजूनही आवश्यक असेल — सध्या तुम्ही जिथे आहात तिथला फोटो व GPS नोंदवला जाईल.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button class="outline" onclick="doLogout()" style="width:auto;padding:8px 16px;">लॉगआउट</button>
+  </div>
+  <div class="nav" style="margin-top:8px;">
+    <a href="leave.html">🗓️ रजेसाठी अर्ज</a>
+    <a href="admin.html" id="adminNavLink">Admin →</a>
+  </div>
+</div>
+
+<script src="config.js" onerror="document.body.insertAdjacentHTML('afterbegin','<div style=&quot;background:#7A1F2B;color:#fff;padding:10px;text-align:center;font-size:12px;&quot;>चूक: config.js लोड होऊ शकले नाही — फोल्डर रचना/पाथ तपासा</div>')"></script>
+<script src="api.js" onerror="document.body.insertAdjacentHTML('afterbegin','<div style=&quot;background:#7A1F2B;color:#fff;padding:10px;text-align:center;font-size:12px;&quot;>चूक: api.js लोड होऊ शकले नाही — फोल्डर रचना/पाथ तपासा</div>')"></script>
+<script src="auth-guard.js"></script>
+<script src="settings-sync.js"></script>
+<script src="face-utils.js"></script>
+<script src="geo.js"></script>
+<script src="ui-utils.js"></script>
+<script>
+const loggedInMobile = localStorage.getItem("mobileNumber");
+const loggedInRole = localStorage.getItem("role");
+
+// URL मध्ये ?mobile=... दिलं असेल आणि लॉगिन Admin/Developer असेल, तरच
+// "सहाय्यक हजेरी" (दुसऱ्या कामगारासाठी हजेरी घेणे) सक्रिय होते
+const urlParams = new URLSearchParams(window.location.search);
+const assistedMobile = urlParams.get("mobile");
+const isAssisted = !!assistedMobile && (loggedInRole === "admin" || loggedInRole === "developer");
+const mobile = isAssisted ? assistedMobile : loggedInMobile;
+
+const video = document.getElementById("video");
+const faceStatus = document.getElementById("faceStatus");
+const msgBox = document.getElementById("msgBox");
+const gpsBox = document.getElementById("gpsBox");
+const morningBtn = document.getElementById("morningBtn");
+const afternoonBtn = document.getElementById("afternoonBtn");
+
+let currentDescriptor = null;
+let enrolledDescriptors = null;
+let currentCoords = null;
+let faceMatched = false;
+let dayStatus = null;
+let assignedLocation = null;
+let hitCount = 0;
+let autoSubmitting = false;
+const STABLE_HITS_NEEDED = 4; // एकत्रित हिट्स (चुकलेल्या फ्रेमने फक्त १ ने कमी होतात, शून्यावर रीसेट होत नाही)
+
+if (isAssisted) {
+  document.getElementById("userNameLbl").textContent = "साहाय्यक हजेरी — मोबाईल: " + mobile;
+  document.querySelector(".topbar").style.background = "var(--saffron)";
+} else {
+  document.getElementById("userNameLbl").textContent = localStorage.getItem("name") || "";
+}
+
+// साध्या "user" (कामगार) रोलला Admin लिंक दिसू नये
+if (loggedInRole !== "admin" && loggedInRole !== "developer") {
+  document.getElementById("adminNavLink").style.display = "none";
+}
+
+/** आजचा दिवस सुट्टी/रजा/नेहमीचा कामाचा दिवस आहे का हे तपासते.
+ *  सुट्टी/रजा असल्यास कॅमेरा/GPS सुरूच केला जात नाही. */
+async function loadDayStatus() {
+  const res = await Api.getTodayStatus(mobile);
+  dayStatus = res;
+  const box = document.getElementById("dayStatusBox");
+
+  if (res.dayType === "holiday") {
+    box.style.display = "block";
+    box.textContent = "🎉 आज सुट्टी आहे: " + res.label + " — हजेरीसाठी फोटो काढण्याची गरज नाही";
+    document.getElementById("workingUI").style.display = "none";
+    return false;
+  }
+  if (res.dayType === "leave") {
+    box.style.display = "block";
+    box.textContent = "🗓️ " + res.label + " — हजेरीसाठी फोटो काढण्याची गरज नाही";
+    document.getElementById("workingUI").style.display = "none";
+    return false;
+  }
+
+  document.getElementById("morningWindowLbl").textContent =
+    "🌅 सकाळ: " + res.morningWindow[0] + " ते " + res.morningWindow[1];
+  document.getElementById("afternoonWindowLbl").textContent =
+    "🌇 दुपार: " + res.afternoonWindow[0] + " ते " + res.afternoonWindow[1];
+  assignedLocation = res.assignedLocation || null;
+  return true;
+}
+
+function withinWindowNow_(winArr) {
+  const now = new Date();
+  const [sh, sm] = winArr[0].split(":").map(Number);
+  const [eh, em] = winArr[1].split(":").map(Number);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  return nowMin >= (sh * 60 + sm) && nowMin <= (eh * 60 + em);
+}
+
+/** दोन्ही बटणांची सक्रिय/निष्क्रिय स्थिती — वेळ, चेहरा-जुळणी, GPS व
+ *  नेमून दिलेल्या ठिकाणाच्या त्रिज्येत आहात का यावर आधारित. त्रिज्येत
+ *  असल्यास बटण हिरवं होतं (क्लिक करण्यायोग्य), नसल्यास किती अंतर चालावं
+ *  लागेल ते स्पष्टपणे बटणावरच दाखवतं. */
+function updateButtonStates() {
+  if (!dayStatus || dayStatus.dayType !== "working") return;
+  const geo = geofenceStatus_();
+
+  function applySessionState(btn, done, doneLabel, inLabel, winArr) {
+    btn.classList.remove("in-range");
+    if (done) {
+      btn.textContent = doneLabel;
+      btn.disabled = true;
+      return;
+    }
+    const inWindow = withinWindowNow_(winArr);
+    if (!inWindow) {
+      btn.textContent = inLabel + "ची वेळ नाही";
+      btn.disabled = true;
+      return;
+    }
+    if (!currentCoords) {
+      btn.textContent = inLabel + " — GPS मिळत आहे...";
+      btn.disabled = true;
+      return;
+    }
+    if (!geo.ok) {
+      const distTxt = geo.distance !== null ? Math.round(geo.distance) + " मी." : "";
+      btn.textContent = "📍 " + inLabel + " — ठिकाणापासून " + distTxt + " लांब, जवळ जा";
+      btn.disabled = true;
+      return;
+    }
+    if (!faceMatched) {
+      btn.textContent = inLabel + " — चेहरा दाखवा";
+      btn.disabled = true;
+      return;
+    }
+    btn.textContent = inLabel;
+    btn.classList.add("in-range");
+    btn.disabled = false;
+  }
+
+  applySessionState(morningBtn, dayStatus.morningDone, "✅ सकाळची हजेरी झाली", "🌅 सकाळची हजेरी", dayStatus.morningWindow);
+  applySessionState(afternoonBtn, dayStatus.afternoonDone, "✅ दुपारची हजेरी झाली", "🌇 दुपारची हजेरी", dayStatus.afternoonWindow);
+}
+setInterval(updateButtonStates, 15000); // वेळेची कक्षा ओलांडली/सुरू झाली की बटण आपोआप अपडेट व्हावे
+
+let wasWithinGeofence = null; // null = अजून माहीत नाही (आत/बाहेर बदलल्यावरच toast दाखवायचा, पहिल्याच वाचनावर नाही)
+
+/** कर्मचारी नेमून दिलेल्या ठिकाणापासून किती लांब आहे हे स्क्रीनवर लाईव्ह
+ *  (सतत अपडेट होत) व तंतोतंत (मीटरपर्यंत अचूक + GPS ची स्वतःची अचूकताही
+ *  दाखवून) दाखवते. तसेच कर्मचारी चुकीच्या ठिकाणाहून बरोबर ठिकाणी आला/गेला
+ *  (सीमारेषा ओलांडली) की त्याक्षणी वेगळी सूचना (toast) दाखवते. */
+/** सध्याची GPS स्थिती नेमून दिलेल्या ठिकाणाच्या त्रिज्येत आहे का — हे एकाच
+ *  ठिकाणी ठरवणारा फंक्शन, जेणेकरून distanceBox व दोन्ही हजेरी-बटणं
+ *  (हिरवा रंग/निरोप) दोन्हीकडे सुसंगत राहतील. */
+function geofenceStatus_() {
+  const isOutdoor = document.getElementById("outdoorCheck").checked;
+  if (isOutdoor) return { ok: true, isOutdoor: true, distance: null };
+  if (!assignedLocation || !currentCoords) return { ok: false, isOutdoor: false, distance: null };
+  const dist = distanceMeters(currentCoords.latitude, currentCoords.longitude, assignedLocation.lat, assignedLocation.lon);
+  return { ok: dist <= assignedLocation.radiusMeters, isOutdoor: false, distance: dist, locationName: assignedLocation.name };
+}
+
+function updateDistanceBox() {
+  const box = document.getElementById("distanceBox");
+  if (!assignedLocation || !currentCoords) { box.style.display = "none"; return; }
+
+  const geo = geofenceStatus_();
+  box.style.display = "block";
+
+  if (geo.isOutdoor) {
+    box.style.background = "var(--saffron-pale)";
+    box.style.color = "#7a5300";
+    box.textContent = "📍 कामानिमित्त बाहेर मोड सुरू — अंतराची अट तपासली जाणार नाही";
+    wasWithinGeofence = null; // outdoor मोड बंद केल्यावर परत ताजी सुरुवात व्हावी
+    return;
+  }
+
+  const accuracyTxt = currentCoords.accuracy ? " (GPS अचूकता ±" + Math.round(currentCoords.accuracy) + " मी.)" : "";
+
+  if (geo.ok) {
+    box.style.background = "var(--green-pale)";
+    box.style.color = "var(--green-deep)";
+    box.textContent = "✅ तुम्ही \"" + assignedLocation.name + "\" या ठिकाणी आहात — अंतर: " + Math.round(geo.distance) + " मी." + accuracyTxt;
+  } else {
+    box.style.background = "var(--maroon-pale)";
+    box.style.color = "var(--maroon)";
+    box.textContent = "⚠️ तुम्ही \"" + assignedLocation.name + "\" पासून " + Math.round(geo.distance) + " मी. लांब आहात — कृपया जवळ जा" + accuracyTxt;
+  }
+
+  // सीमारेषा ओलांडली (आत↔बाहेर बदल) की तात्काळ वेगळी सूचना — पहिल्याच
+  // GPS वाचनावर toast दाखवत नाही (त्या क्षणी already-known स्थितीच असते)
+  if (wasWithinGeofence !== null && wasWithinGeofence !== geo.ok) {
+    if (geo.ok) showToast("✅ आता तुम्ही \"" + assignedLocation.name + "\" या ठरलेल्या ठिकाणी आला आहात");
+    else showToast("⚠️ तुम्ही \"" + assignedLocation.name + "\" या ठिकाणाबाहेर गेला आहात", "err");
+  }
+  wasWithinGeofence = geo.ok;
+}
+
+let gpsWatchId = null;
+
+/** GPS एकदाच मिळवण्याऐवजी सतत (watchPosition) ट्रॅक करते — त्यामुळे
+ *  कर्मचारी हलला की अंतर व आत/बाहेर स्थिती आपोआप लाईव्ह अपडेट होते,
+ *  बटण दाबून पुन्हा-पुन्हा GPS मागवायची गरज नाही. */
+function tryGetGps() {
+  gpsBox.className = "msg ok";
+  gpsBox.textContent = "GPS तपासत आहे...";
+  document.getElementById("gpsRetryBtn").style.display = "none";
+
+  if (gpsWatchId !== null) stopWatchingPosition(gpsWatchId);
+  wasWithinGeofence = null;
+
+  gpsWatchId = watchPosition(
+    (coords) => {
+      currentCoords = coords;
+      gpsBox.className = "msg ok";
+      gpsBox.textContent = "लोकेशन मिळाले ✓ — लाईव्ह ट्रॅक होत आहे (अचूकता: " + Math.round(coords.accuracy) + " मी.)";
+      document.getElementById("gpsRetryBtn").style.display = "none";
+      updateButtonStates();
+      updateDistanceBox();
+    },
+    (err) => {
+      gpsBox.className = "msg err";
+      gpsBox.textContent = err.message;
+      document.getElementById("gpsRetryBtn").style.display = "block";
+    }
+  );
+}
+
+async function tryStartCamera() {
+  document.getElementById("camRetryBtn").style.display = "none";
+  try {
+    await loadFaceModels();
+    await startCamera(video);
+    faceStatus.textContent = "चेहरा शोधत आहे...";
+    faceStatus.className = "face-status face-no";
+    detectLoop();
+  } catch (e) {
+    faceStatus.textContent = e.message;
+    faceStatus.className = "face-status face-no";
+    document.getElementById("camRetryBtn").style.display = "block";
+  }
+}
+
+document.getElementById("gpsRetryBtn").onclick = tryGetGps;
+document.getElementById("camRetryBtn").onclick = tryStartCamera;
+
+// पान बंद होताना/सोडताना लाईव्ह GPS ट्रॅकिंग थांबवा — बॅटरी वाचते
+window.addEventListener("pagehide", () => { if (gpsWatchId !== null) stopWatchingPosition(gpsWatchId); });
+
+document.getElementById("outdoorCheck").onchange = (e) => {
+  document.getElementById("outdoorReasonWrap").style.display = e.target.checked ? "block" : "none";
+  updateDistanceBox();
+  updateButtonStates();
+};
+
+async function init() {
+  const workingDay = await loadDayStatus();
+  if (!workingDay) return; // सुट्टी/रजा — पुढे कॅमेरा/GPS सुरू करायची गरज नाही
+
+  const res = await Api.getFaceDescriptor(mobile);
+  if (!res.success || !res.descriptors || res.descriptors.length === 0) {
+    window.location.href = "enroll.html";
+    return;
+  }
+  enrolledDescriptors = res.descriptors;
+
+  await tryGetGps();
+  await tryStartCamera();
+  updateButtonStates();
+}
+
+async function detectLoop() {
+  // कॅमेऱ्यासमोर सक्रियपणे चेहरा शोधणं चालू आहे — हीदेखील "activity" धरून
+  // standby (निष्क्रियता) टायमरमुळे मध्येच लॉगआउट होऊ नये
+  if (typeof window.pingStandbyActivity === "function") window.pingStandbyActivity();
+
+  if (autoSubmitting) { setTimeout(detectLoop, 300); return; }
+
+  const descriptor = await detectFaceDescriptor(video);
+  if (descriptor) {
+    const { match } = isSameFaceMulti(descriptor, enrolledDescriptors);
+    currentDescriptor = descriptor;
+    faceMatched = match;
+    if (match) {
+      hitCount = Math.min(STABLE_HITS_NEEDED, hitCount + 1);
+      if (hitCount >= STABLE_HITS_NEEDED) {
+        // चेहरा पुरेसा स्थिर जुळला — पण खरोखर नोंदवलं जाणार आहे का, ते
+        // सध्याच्या सत्र-वेळेवर अवलंबून आहे. उगाच "नोंदवत आहे..." दाखवून
+        // कर्मचाऱ्याला विनाकारण थांबवून ठेवू नये — नेमकं कारण सांगावं.
+        const availableSession = getAvailableSession_();
+        if (availableSession) {
+          faceStatus.textContent = "चेहरा जुळला ✓ — हजेरी नोंदवत आहे...";
+        } else if (dayStatus && dayStatus.morningDone && dayStatus.afternoonDone) {
+          faceStatus.textContent = "चेहरा जुळला ✓ — आजची दोन्ही सत्रांची हजेरी आधीच झाली आहे";
+        } else {
+          faceStatus.textContent = "चेहरा जुळला ✓ — पण सध्या कोणत्याही सत्राची हजेरीची वेळ नाही";
+        }
+      } else {
+        faceStatus.textContent = "चेहरा जुळला ✓ — स्थिर रहा...";
+      }
+      faceStatus.className = "face-status face-ok";
+    } else {
+      hitCount = Math.max(0, hitCount - 1); // एखादी फ्रेम चुकली तरी पूर्ण प्रगती वाया जाऊ नये
+      faceStatus.textContent = "चेहरा जुळत नाही — हा नोंदवलेला कर्मचारी दिसत नाही";
+      faceStatus.className = "face-status face-no";
+    }
+  } else {
+    faceMatched = false;
+    hitCount = Math.max(0, hitCount - 1);
+    faceStatus.textContent = "चेहरा शोधत आहे...";
+    faceStatus.className = "face-status face-no";
+  }
+  updateButtonStates();
+  maybeAutoSubmit();
+  setTimeout(detectLoop, 300);
+}
+
+/** सध्याच्या क्षणी कोणत्या सत्राची हजेरी शक्य आहे — कोणतंही नसेल तर null.
+ *  detectLoop (स्टेटस मजकूरासाठी) व maybeAutoSubmit दोन्हीकडून वापरलं जातं,
+ *  जेणेकरून दोन्ही ठिकाणी एकच लॉजिक राहील. */
+function getAvailableSession_() {
+  if (!dayStatus || dayStatus.dayType !== "working") return null;
+  if (!dayStatus.morningDone && withinWindowNow_(dayStatus.morningWindow)) return "morning";
+  if (!dayStatus.afternoonDone && withinWindowNow_(dayStatus.afternoonWindow)) return "afternoon";
+  return null;
+}
+
+/** चेहरा स्थिर जुळला, वेळ योग्य आहे, GPS मिळालाय — तर बटण न दाबताच आपोआप
+ *  त्या सत्राची हजेरी नोंदवते. (Outdoor Duty निवडलेलं असल्यास आधी कारण
+ *  लिहिणं आवश्यक — रिकामं असेपर्यंत आपोआप पाठवलं जात नाही.) */
+function maybeAutoSubmit() {
+  if (autoSubmitting || !currentCoords) return;
+  if (hitCount < STABLE_HITS_NEEDED) return;
+
+  const isOutdoor = document.getElementById("outdoorCheck").checked;
+  const outdoorReason = document.getElementById("outdoorReasonInput").value.trim();
+  if (isOutdoor && !outdoorReason) return;
+  if (!geofenceStatus_().ok) return; // नेमून दिलेल्या ठिकाणाच्या त्रिज्येबाहेर असेपर्यंत आपोआप पाठवू नये
+
+  const sessionToTry = getAvailableSession_();
+  if (!sessionToTry) return;
+
+  hitCount = 0;
+  submit(sessionToTry);
+}
+
+async function submit(session) {
+  if (!currentCoords) {
+    msgBox.innerHTML = '<div class="msg err">GPS उपलब्ध नाही</div>';
+    return;
+  }
+  const isOutdoor = document.getElementById("outdoorCheck").checked;
+  const outdoorReason = document.getElementById("outdoorReasonInput").value.trim();
+  if (isOutdoor && !outdoorReason) {
+    msgBox.innerHTML = '<div class="msg err">कृपया कारण व सध्याचे ठिकाण लिहा</div>';
+    return;
+  }
+
+  autoSubmitting = true;
+  morningBtn.disabled = true;
+  afternoonBtn.disabled = true;
+  msgBox.innerHTML = '<div class="msg ok">पाठवत आहे...</div>';
+
+  const photoBase64 = captureFrameAsBase64(video);
+  try {
+    const res = await Api.markAttendance({
+      mobileNumber: mobile,
+      lat: currentCoords.latitude,
+      lon: currentCoords.longitude,
+      photoBase64,
+      session,
+      isOutdoor,
+      outdoorReason,
+    });
+    msgBox.innerHTML = res.success
+      ? '<div class="msg ok">' + res.message + '</div>'
+      : '<div class="msg err">' + res.message + '</div>';
+    showToast(res.success ? "✓ " + res.message : res.message, res.success ? undefined : "err");
+    if (res.success) {
+      if (session === "morning") dayStatus.morningDone = true;
+      else dayStatus.afternoonDone = true;
+      document.getElementById("outdoorCheck").checked = false;
+      document.getElementById("outdoorReasonWrap").style.display = "none";
+      document.getElementById("outdoorReasonInput").value = "";
+    }
+  } catch (e) {
+    msgBox.innerHTML = '<div class="msg err">त्रुटी: ' + e.message + '</div>';
+  }
+  autoSubmitting = false;
+  updateButtonStates();
+}
+
+morningBtn.onclick = () => submit("morning");
+afternoonBtn.onclick = () => submit("afternoon");
+
+if (!mobile) window.location.href = "index.html";
+else init();
+</script>
+<script src="back.js"></script></body>
+</html>
